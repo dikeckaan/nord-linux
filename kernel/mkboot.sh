@@ -43,7 +43,8 @@ echo nord > $R/etc/hostname; printf 'nameserver 1.1.1.1\n' > $R/etc/resolv.conf
 FWD=$R/lib/firmware/qcom/sm7250/oneplus/avicii; mkdir -p $FWD
 if [ -d /fw/vendor ]; then
 	cp /fw/vendor/ipa_fws.* /fw/vendor/a620_zap.* $FWD/ 2>/dev/null || true
-	cp /fw/vendor/a650_gmu.bin /fw/vendor/a650_sqe.fw $R/lib/firmware/qcom/ 2>/dev/null || true
+	# GPU microcode from linux-firmware: the copies in Android's /vendor are too old for mainline (SQE < 95)
+	cp /fw/linux-firmware/qcom/a650_gmu.bin /fw/linux-firmware/qcom/a650_sqe.fw $R/lib/firmware/qcom/
 fi
 ls $FWD | grep -q ipa_fws.mdt || echo "WARNING: ipa_fws missing: mobile data will not work"
 install -m 755 /nord/initramfs/nord-sim /nord/initramfs/nord-data $R/usr/bin/

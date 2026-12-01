@@ -1,0 +1,37 @@
+#!/usr/bin/python3
+"""nord-alert-slider: follow the OnePlus alert slider with the feedbackd profile of this session.
+
+The slider is a gpio-keys device reporting ABS_SND_PROFILE: 0 top (silent), 1 middle (vibrate),
+2 bottom (ring). feedbackd profiles: silent (nothing), quiet (vibration only), full (sound + vibration).
+"""
+import array, fcntl, struct, subprocess, time
+
+DEV = "/dev/input/alert-slider"
+ABS_SND_PROFILE = 0x22
+PROFILES = {0: "silent", 1: "quiet", 2: "full"}
+EVENT = struct.Struct("llHHi")
+
+
+def apply(pos):
+    profile = PROFILES.get(pos)
+    if profile:
+        subprocess.run(["gsettings", "set", "org.sigxcpu.feedbackd", "profile", profile], check=False)
+
+
+def main():
+    while True:
+        try:
+            with open(DEV, "rb", buffering=0) as f:
+                info = array.array("i", [0] * 6)
+                fcntl.ioctl(f, 0x80184540 + ABS_SND_PROFILE, info)   # EVIOCGABS: current position
+                apply(info[0])
+                while True:
+                    _, _, typ, code, value = EVENT.unpack(f.read(EVENT.size))
+                    if typ == 3 and code == ABS_SND_PROFILE:
+                        apply(value)
+        except OSError:
+            time.sleep(5)
+
+
+if __name__ == "__main__":
+    main()

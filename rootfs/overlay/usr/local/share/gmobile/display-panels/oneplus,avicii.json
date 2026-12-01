@@ -1,0 +1,14 @@
+{
+  "name": "OnePlus Nord",
+  "x-res": 1080,
+  "y-res": 2400,
+  "border-radius": 100,
+  "width": 67,
+  "height": 149,
+  "cutouts" : [
+    {
+      "name": "dual punch hole",
+      "path": "M 25,20 h 200 v 85 h -200 Z"
+    }
+  ]
+}

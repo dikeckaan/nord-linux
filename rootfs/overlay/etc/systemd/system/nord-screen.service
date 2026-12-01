@@ -1,6 +1,8 @@
 [Unit]
 Description=Nord: power key toggles the screen, idle timeout
 After=systemd-udev-settle.service systemd-logind.service
+# with a display manager (GDM: Phosh/GNOME) the session handles the power key and the panel itself
+ConditionPathExists=!/etc/systemd/system/display-manager.service
 [Service]
 ExecStart=/usr/local/sbin/nord-screen
 Restart=always

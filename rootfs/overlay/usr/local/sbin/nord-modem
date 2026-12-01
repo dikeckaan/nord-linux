@@ -8,17 +8,19 @@ echo "nord-modem: $(local_svcs)/3 local QRTR services after ${i}s"
 rproc() { for r in /sys/class/remoteproc/remoteproc*; do [ "$(cat $r/name)" = "$1" ] && echo $r; done; }
 uim_up() { qrtr-lookup 2>/dev/null | grep -qE "^ +11 +1 +0 +0 "; }
 A=$(rproc adsp); M=$(rproc modem)
-[ -n "$A" ] && [ "$(cat $A/state)" != running ] && echo start > $A/state
-# Now and then the modem's first boot stalls before it asks for anything and its own watchdog kills it
-# ~65 s later ("DOG detects stalled initialization"), sometimes several times in a row. A good boot
-# publishes the UIM service within a few seconds, so restart it ourselves after 20 s instead.
+# The modem's first boot after power-on often stalls before it asks for anything (cause unknown) and
+# its own watchdog would kill it ~65 s later ("DOG detects stalled initialization"). A good boot
+# publishes the UIM service within 1-2 s and a restarted modem always comes up, so give it 6 s and
+# restart it ourselves. The ADSP starts after the modem.
 for try in 1 2 3 4 5 6; do
 	[ "$(cat $M/state)" = running ] || echo start > $M/state
-	i=0; while [ $i -lt 20 ] && ! uim_up; do sleep 1; i=$((i+1)); done
+	i=0; while [ $i -lt 6 ] && ! uim_up; do sleep 1; i=$((i+1)); done
 	uim_up && { echo "nord-modem: modem up after ${i}s (try $try)"; break; }
+
 	echo "nord-modem: modem stalled (try $try), restarting it"
 	echo stop > $M/state; sleep 1
 done
+[ -n "$A" ] && [ "$(cat $A/state)" != running ] && echo start > $A/state
 /usr/local/sbin/nord-sim
 if [ ! -e /etc/nord/dualsim ]; then
 	p=$(qmicli -d qrtr://0 --uim-get-card-status 2>/dev/null | sed -n "s/.*Primary GW:   slot '\([0-9]\)'.*/\1/p")
