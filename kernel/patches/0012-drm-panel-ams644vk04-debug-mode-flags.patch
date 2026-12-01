@@ -1,0 +1,35 @@
+From 956e0fcf004630c9ad0909f045a88a9569e24424 Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Tue, 1 Dec 2026 18:31:12 +0000
+Subject: [PATCH] drm/panel: ams644vk04: debug mode flags
+
+---
+ drivers/gpu/drm/panel/panel-samsung-ams644vk04.c | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/drivers/gpu/drm/panel/panel-samsung-ams644vk04.c b/drivers/gpu/drm/panel/panel-samsung-ams644vk04.c
+index c5537872c..b76ac7971 100644
+--- a/drivers/gpu/drm/panel/panel-samsung-ams644vk04.c
++++ b/drivers/gpu/drm/panel/panel-samsung-ams644vk04.c
+@@ -141,6 +141,9 @@ static const u8 ams644vk04_pps_cmd[] = {
+ static int pps_mode;
+ /* debug: slice height to write into the sent PPS only (0: leave it) */
+ static int pps_slice_height;
++/* debug: MIPI_DSI_* mode flags to clear at probe (LPM 0x800, NON_CONTINUOUS 0x400, ALL_SLICES 0x2000) */
++static unsigned long flags_clear;
++module_param(flags_clear, ulong, 0444);
+ static bool pps_readback = true;
+ module_param(pps_readback, bool, 0644);
+ module_param(pps_slice_height, int, 0644);
+@@ -581,6 +584,8 @@ static int ams644vk04_probe(struct mipi_dsi_device *dsi)
+ 	dsi->format = MIPI_DSI_FMT_RGB888;
+ 	dsi->mode_flags = MIPI_DSI_MODE_LPM | MIPI_DSI_CLOCK_NON_CONTINUOUS |
+ 			  MIPI_DSI_MODE_DSC_ALL_SLICES_IN_PKT;
++	dsi->mode_flags &= ~flags_clear;
++	dev_info(dev, "mode flags %#lx\n", dsi->mode_flags);
+ 
+ 	/*
+ 	 * DSC 1.1, 8 bpc, 8 bpp (4 fractional bits), block prediction, two
+-- 
+2.53.0
+

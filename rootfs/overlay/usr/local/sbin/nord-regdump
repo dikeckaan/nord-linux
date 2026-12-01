@@ -1,0 +1,25 @@
+#!/usr/bin/python3
+"""nord-regdump: print the display hardware registers (DSI controller/PHY/PLL and DPU blocks) via /dev/mem.
+Only reads; the blocks must be powered and clocked (display running, or left on by the bootloader)."""
+import mmap, os, struct, sys
+
+MDP = 0xae01000
+BLOCKS = [("mdss", 0xae00000, 0x100), ("dsi", 0xae94000, 0x400), ("phy", 0xae94400, 0x200),
+          ("lane", 0xae94600, 0x280), ("pll", 0xae94900, 0x260), ("vbif", 0xaeb0000, 0x400)]
+BLOCKS += [(n, MDP + b, l) for n, b, l in (
+    ("top", 0x0, 0x494), ("ctl0", 0x1000, 0x1dc), ("ctl1", 0x1200, 0x1dc), ("ctl2", 0x1400, 0x1dc),
+    ("sspp_vig0", 0x4000, 0x1f8), ("sspp_dma0", 0x24000, 0x1f8), ("sspp_dma1", 0x26000, 0x1f8),
+    ("sspp_dma2", 0x28000, 0x1f8), ("lm0", 0x44000, 0x320), ("lm1", 0x45000, 0x320),
+    ("intf1", 0x6a800, 0x2b8), ("pp0", 0x70000, 0xd4), ("pp1", 0x70800, 0xd4),
+    ("pp2", 0x71000, 0xd4), ("pp3", 0x71800, 0xd4), ("merge3d0", 0x83000, 0x8),
+    ("dsc0", 0x80000, 0x140), ("dsc1", 0x80400, 0x140))]
+fd = os.open("/dev/mem", os.O_RDONLY | os.O_SYNC)
+only = set(sys.argv[1:])
+for name, base, ln in BLOCKS:
+    if only and name not in only:
+        continue
+    pg = base & ~0xfff
+    m = mmap.mmap(fd, ((base - pg + ln) + 0xfff) & ~0xfff, mmap.MAP_SHARED, mmap.PROT_READ, offset=pg)
+    for off in range(0, ln, 4):
+        print("%s+%03x %08x" % (name, off, struct.unpack_from("<I", m, base - pg + off)[0]))
+    m.close()

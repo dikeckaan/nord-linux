@@ -1,0 +1,100 @@
+#!/usr/bin/python3
+"""nord-bootok: mark the slot Linux booted from as successful, like Android's boot_control HAL does.
+
+The bootloader keeps A/B state in the GPT attributes of boot_a/boot_b (byte 6 of the 64-bit attribute
+field: bits 0-1 priority, 2 active, 3-5 retry count, 6 successful, 7 unbootable). It decrements the
+retry count of a slot that is not marked successful on every boot and falls back to the other slot at
+zero. Linux never set "successful", so after a few boots the phone came up in Android instead.
+
+  nord-bootok           show the attributes of boot_a and boot_b
+  nord-bootok current   the same for the slot this boot came from
+  nord-bootok SLOT      mark boot_SLOT successful (retry count 7, not unbootable), in both GPT copies
+"""
+import os, struct, sys, zlib
+
+
+def find(part):
+    for dev in os.listdir("/sys/class/block"):
+        try:
+            ue = open("/sys/class/block/%s/uevent" % dev).read().split("\n")
+        except OSError:
+            continue
+        kv = dict(l.split("=", 1) for l in ue if "=" in l)
+        if kv.get("PARTNAME") == part:
+            disk = os.path.basename(os.path.realpath("/sys/class/block/%s/.." % dev))
+            return "/dev/" + disk, int(kv["PARTN"]), int(open("/sys/block/%s/queue/logical_block_size" % disk).read())
+    raise SystemExit("no partition " + part)
+
+
+def load(fd, lba, ss):
+    os.lseek(fd, lba * ss, 0)
+    sec = bytearray(os.read(fd, ss))
+    if sec[:8] != b"EFI PART":
+        raise SystemExit("no GPT header at LBA %d" % lba)
+    hsize, hcrc = struct.unpack_from("<II", sec, 12)
+    chk = bytearray(sec[:hsize]); chk[16:20] = b"\0\0\0\0"
+    if zlib.crc32(chk) != hcrc:
+        raise SystemExit("bad header CRC at LBA %d" % lba)
+    cur, bak, ent_lba, n, esz, ecrc = struct.unpack_from("<QQ", sec, 24) + struct.unpack_from("<QIII", sec, 72)
+    os.lseek(fd, ent_lba * ss, 0)
+    ent = bytearray(os.read(fd, n * esz))
+    if zlib.crc32(ent) != ecrc:
+        raise SystemExit("bad entry CRC at LBA %d" % lba)
+    return sec, hsize, bak, ent_lba, esz, ent
+
+
+def store(fd, lba, ss, sec, hsize, ent_lba, ent):
+    struct.pack_into("<I", sec, 88, zlib.crc32(ent))
+    struct.pack_into("<I", sec, 16, 0)
+    struct.pack_into("<I", sec, 16, zlib.crc32(bytes(sec[:hsize])))
+    os.lseek(fd, ent_lba * ss, 0); os.write(fd, ent)
+    os.lseek(fd, lba * ss, 0); os.write(fd, sec)
+    os.fsync(fd)
+
+
+def attr(ent, esz, idx, name):
+    e = ent[idx * esz:(idx + 1) * esz]
+    got = e[56:128].decode("utf-16-le").split("\0")[0]
+    if got != name:
+        raise SystemExit("entry %d is %r, not %r" % (idx + 1, got, name))
+    return idx * esz + 48 + 6
+
+
+def show(b):
+    return "prio %d active %d retry %d successful %d unbootable %d" % (
+        b & 3, b >> 2 & 1, b >> 3 & 7, b >> 6 & 1, b >> 7 & 1)
+
+
+slot = sys.argv[1] if len(sys.argv) > 1 else None
+if slot == "current":                          # the slot the bootloader booted (androidboot.slot_suffix)
+    cmd = open("/proc/cmdline").read().split()
+    slot = next((a.split("=", 1)[1].lstrip("_") for a in cmd if a.startswith("androidboot.slot_suffix=")), None)
+if slot is None:
+    for s in "ab":
+        disk, partn, ss = find("boot_" + s)
+        fd = os.open(disk, os.O_RDONLY)
+        _, _, _, _, esz, ent = load(fd, 1, ss)
+        print("boot_%s (%s p%d): %s" % (s, disk, partn, show(ent[attr(ent, esz, partn - 1, "boot_" + s)])))
+    sys.exit(0)
+if slot not in ("a", "b"):
+    raise SystemExit("usage: nord-bootok [a|b]")
+name = "boot_" + slot
+disk, partn, ss = find(name)
+fd = os.open(disk, os.O_RDWR)
+psec, phs, bak, pent_lba, esz, pent = load(fd, 1, ss)
+bsec, bhs, _, bent_lba, besz, bent = load(fd, bak, ss)
+if pent != bent:
+    raise SystemExit("the two GPT copies differ, not touching them")
+o = attr(pent, esz, partn - 1, name)
+old = pent[o]
+new = (old & 0x07) | (7 << 3) | 0x40          # keep priority/active, retry 7, successful, not unbootable
+if new == old:
+    print("%s: already %s" % (name, show(old)))
+    sys.exit(0)
+pent[o] = bent[o] = new
+store(fd, bak, ss, bsec, bhs, bent_lba, bent)  # backup first, then primary
+store(fd, 1, ss, psec, phs, pent_lba, pent)
+chk = load(fd, 1, ss)[5]
+if chk[o] != new or load(fd, bak, ss)[5][o] != new:
+    raise SystemExit("read back differs")
+print("%s: %s -> %s" % (name, show(old), show(new)))

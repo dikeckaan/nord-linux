@@ -1,0 +1,37 @@
+From 3b37c6c756270a4e63bcb7aa40c3fbcd165484a9 Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Tue, 1 Dec 2026 18:17:54 +0000
+Subject: [PATCH] drm/msm/dsi: debug link rate margin for DSC
+
+---
+ drivers/gpu/drm/msm/dsi/dsi_host.c | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/drivers/gpu/drm/msm/dsi/dsi_host.c b/drivers/gpu/drm/msm/dsi/dsi_host.c
+index b292dfd26..c1b7f02b4 100644
+--- a/drivers/gpu/drm/msm/dsi/dsi_host.c
++++ b/drivers/gpu/drm/msm/dsi/dsi_host.c
+@@ -650,6 +650,10 @@ static unsigned long dsi_get_pclk_rate(const struct drm_display_mode *mode,
+ 	return pclk_rate;
+ }
+ 
++/* debug: run the link this many percent faster than the pixel stream needs */
++static unsigned int dsi_byte_pct = 100;
++module_param(dsi_byte_pct, uint, 0644);
++
+ unsigned long dsi_byte_clk_get_rate(struct mipi_dsi_host *host, bool is_bonded_dsi,
+ 				    const struct drm_display_mode *mode)
+ {
+@@ -670,6 +674,9 @@ unsigned long dsi_byte_clk_get_rate(struct mipi_dsi_host *host, bool is_bonded_d
+ 	else
+ 		pclk_bpp = mult_frac(pclk_rate, bpp, 8 * lanes);
+ 
++	if (msm_host->dsc && dsi_byte_pct > 100)
++		pclk_bpp = mult_frac(pclk_bpp, dsi_byte_pct, 100);
++
+ 	return pclk_bpp;
+ }
+ 
+-- 
+2.53.0
+
