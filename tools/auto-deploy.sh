@@ -25,7 +25,7 @@ while true; do
 			echo "$(date +%T) installing packages"
 			$SSH 'rm -rf /tmp/debs && mkdir /tmp/debs'
 			for d in "$ROOT"/cache/sensor-debs/*.deb; do $SSH "cat > /tmp/debs/${d##*/}" < "$d"; done
-			$SSH 'export DEBIAN_FRONTEND=noninteractive; timeout 900 apt-get -q update; timeout 900 apt-get -q install -y --allow-downgrades hexagonrpcd neard neard-tools /tmp/debs/*.deb && apt-mark hold iio-sensor-proxy libssc && echo packages ok'
+			$SSH 'export DEBIAN_FRONTEND=noninteractive; timeout 900 apt-get -q update; timeout 900 apt-get -q install -y --allow-downgrades hexagonrpcd neard neard-tools libcamera-tools gstreamer1.0-libcamera pipewire-libcamera gnome-snapshot /tmp/debs/*.deb && apt-mark hold iio-sensor-proxy libssc && echo packages ok'
 		fi
 		echo "$(date +%T) flashing kernel"
 		"$ROOT/kernel/flash-live.sh"
