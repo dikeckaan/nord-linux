@@ -37,6 +37,21 @@ def screen(on):
             write(bl + "/bl_power", 4)
     for fb in glob.glob("/sys/class/graphics/fb*/blank"):
         write(fb, 0 if on else 4)
+    if on:
+        repaint()
+
+
+def repaint():
+    """The command-mode panel comes back with garbage in its frame memory and the fbdev emulation
+    only sends the parts that are written to. Rewrite the whole framebuffer so all of it is sent."""
+    time.sleep(0.2)
+    try:
+        with open("/dev/fb0", "r+b", buffering=0) as f:
+            data = f.read()
+            f.seek(0)
+            f.write(data)
+    except OSError:
+        pass
 
 
 def inputs():
@@ -58,8 +73,9 @@ def inputs():
 
 def main():
     devs = inputs()
-    on = True
-    screen(True)
+    # start dark: the panel output is not right yet (see README), the power key turns it on
+    on = os.environ.get("NORD_SCREEN_START", "off") == "on"
+    screen(on)
     last = time.monotonic()
     pressed = None
     while True:

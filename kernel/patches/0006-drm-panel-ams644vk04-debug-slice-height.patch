@@ -1,0 +1,44 @@
+From 89de994eaa8a45cf993a5ea437c4dcf11b99792b Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Tue, 1 Dec 2026 17:13:58 +0000
+Subject: [PATCH] drm/panel: ams644vk04: debug slice height parameter
+
+---
+ drivers/gpu/drm/panel/panel-samsung-ams644vk04.c | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/gpu/drm/panel/panel-samsung-ams644vk04.c b/drivers/gpu/drm/panel/panel-samsung-ams644vk04.c
+index d18661809..9760e9eed 100644
+--- a/drivers/gpu/drm/panel/panel-samsung-ams644vk04.c
++++ b/drivers/gpu/drm/panel/panel-samsung-ams644vk04.c
+@@ -102,6 +102,9 @@ static const u8 ams644vk04_pps_cmd[] = {
+  * logged so they can be compared.  Applies at the next power on.
+  */
+ static int pps_mode;
++/* debug: DSC slice height for the next power on (0: 48) */
++static int slice_height;
++module_param(slice_height, int, 0644);
+ module_param(pps_mode, int, 0644);
+ MODULE_PARM_DESC(pps_mode, "0 downstream PPS, 1 host PPS via DCS 0x9e, 2 host PPS packet");
+ 
+@@ -367,6 +370,8 @@ static int ams644vk04_prepare(struct drm_panel *panel)
+ static int ams644vk04_unprepare(struct drm_panel *panel)
+ {
+ 	struct ams644vk04 *ctx = to_ams644vk04(panel);
++
++	ctx->dsc.slice_height = slice_height ? slice_height : 48;
+ 	struct device *dev = &ctx->dsi->dev;
+ 	struct mipi_dsi_multi_context dsi_ctx = { .dsi = ctx->dsi };
+ 
+@@ -521,7 +526,7 @@ static int ams644vk04_probe(struct mipi_dsi_device *dsi)
+ 	ctx->dsc.dsc_version_major = 1;
+ 	ctx->dsc.dsc_version_minor = 1;
+ 	ctx->dsc.slice_width = 540;
+-	ctx->dsc.slice_height = 48;
++	ctx->dsc.slice_height = slice_height ? slice_height : 48;
+ 	ctx->dsc.slice_count = AMS644VK04_WIDTH / ctx->dsc.slice_width;
+ 	ctx->dsc.bits_per_component = 8;
+ 	ctx->dsc.bits_per_pixel = 8 << 4;
+-- 
+2.53.0
+

@@ -13,7 +13,7 @@ from slot a.
 | Wi-Fi (WCN3990 via ath10k_snoc, firmware from the phone's own partitions) | works |
 | Modem: registration (LTE + 5G NSA), ModemManager over QRTR | works |
 | Mobile data (IPA v4.7 + rmnet/QMAP, `nord-data`) | works (~100 Mbit/s measured) |
-| Display (AMS644VK04, DSI+DSC) | text console (fbcon); power key short press toggles, off after 3 min idle (`nord-screen`) |
+| Display (AMS644VK04, DSI+DSC) | **broken on this phone**: only every third 48-line DSC slice row shows (see below); starts dark, power key toggles (`nord-screen`) |
 | KVM | not available: Qualcomm's hypervisor keeps EL2 (`kvm: HYP mode not available`) |
 | Ubuntu 26.04.1 on `nordroot` (64 GB carved off userdata), systemd, NetworkManager | works |
 | Docker (overlayfs, cgroup v2), zram swap | works |
@@ -23,6 +23,15 @@ default data subscription (DDS) is stored by the modem and set from Android; the
 stalls on some boots before it asks for anything (its watchdog would kill it after ~65 s), so
 `nord-modem` restarts it when its UIM service is not up 20 s after start: mobile data and Wi-Fi
 can take up to ~80 s after boot. The clock starts in 1970 until NTP runs.
+
+## Display status
+
+The panel (the bootloader selects `samsung_ams644vk04_dsc_cmd`) lights up and DRM/fbdev work, but
+of every 144 lines only the first DSC slice shows correct pixels; the rest is never written.
+Ruled out so far: the PPS (downstream vs host-computed, DCS 0x9e vs PPS packet), the init sequence
+(plain vs ANA6705), the DSI link rate (599 vs 830 Mbps), DSC merge (one vs two encoders) and the
+slice height (16 keeps the 144-line period). Debug knobs: `panel_samsung_ams644vk04.{pps_mode,
+slice_height,ana6705}`, `msm.dsc_single`, and `nord-paneltest [SLICE_HEIGHT|off]` on the phone.
 
 ## Internal storage
 

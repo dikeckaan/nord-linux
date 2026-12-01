@@ -1,0 +1,37 @@
+From 82eded4e65d34083599b422f9e4c0de5a194b8da Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Tue, 1 Dec 2026 17:18:44 +0000
+Subject: [PATCH] drm/msm/dpu: debug parameter for a single DSC encoder
+
+---
+ drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c
+index 1f20695f8..1092359f1 100644
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c
+@@ -619,6 +619,10 @@ void dpu_encoder_helper_split_config(
+  * dpu_encoder_use_dsc_merge - returns true if the encoder uses DSC merge topology.
+  * @drm_enc:    Pointer to previously created drm encoder structure
+  */
++/* debug: drive a DSC panel on one INTF with one DSC encoder (no DSC merge) */
++static bool dpu_dsc_single;
++module_param_named(dsc_single, dpu_dsc_single, bool, 0644);
++
+ bool dpu_encoder_use_dsc_merge(struct drm_encoder *drm_enc)
+ {
+ 	struct dpu_encoder_virt *dpu_enc = to_dpu_encoder_virt(drm_enc);
+@@ -686,7 +690,8 @@ void dpu_encoder_update_topology(struct drm_encoder *drm_enc,
+ 		 */
+ 		WARN(topology->num_intf > 2,
+ 		     "DSC topology cannot support more than 2 interfaces\n");
+-		if (topology->num_intf >= 2 || dpu_kms->catalog->dsc_count >= 2)
++		if (topology->num_intf >= 2 ||
++		    (dpu_kms->catalog->dsc_count >= 2 && !dpu_dsc_single))
+ 			topology->num_dsc = 2;
+ 		else
+ 			topology->num_dsc = 1;
+-- 
+2.53.0
+

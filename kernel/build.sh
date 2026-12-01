@@ -24,6 +24,7 @@ cd /src
 cd linux
 git config user.email build@nord; git config user.name build
 # Re-apply patches from a clean base every time so the tree always matches the repo.
+git am --abort 2>/dev/null || true; rm -rf .git/rebase-apply
 git reset -q --hard HEAD && git clean -qfdx
 base=$(git rev-list --max-parents=0 HEAD | tail -1)
 git reset -q --hard "$base"
