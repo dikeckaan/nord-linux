@@ -1,0 +1,110 @@
+From 6eaf60e19b9d4ee4a143dae50899fbb340cf138f Mon Sep 17 00:00:00 2001
+From: nord-linux <ai@nord-linux.local>
+Date: Tue, 1 Dec 2026 12:44:37 +0000
+Subject: [PATCH 2/2] arm64: dts: qcom: sm7250: add IPA; avicii: enable it
+
+IPA v4.7 at the same addresses as SM6350; SMMU stream 0x520, smp2p
+entries in the modem's smp2p, IMEM slice for the modem tables. The GSI
+firmware is loaded by Linux (ipa_fws from the vendor partition).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../boot/dts/qcom/sm7250-oneplus-avicii.dts   |  9 ++++
+ arch/arm64/boot/dts/qcom/sm7250.dtsi          | 54 +++++++++++++++++++
+ 2 files changed, 63 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts b/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
+index 0cdad894d..b5c32a50f 100644
+--- a/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
++++ b/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
+@@ -683,6 +683,15 @@ &adsp {
+ 	status = "okay";
+ };
+ 
++&ipa {
++	/* GSI firmware loaded by Linux through PAS (downstream qcom,ipa_fws, pil-tz-generic) */
++	qcom,gsi-loader = "self";
++	memory-region = <&ipa_fw_mem>;
++	firmware-name = "qcom/sm7250/oneplus/avicii/ipa_fws.mdt";
++
++	status = "okay";
++};
++
+ &mpss {
+ 	/* split image: modem.mdt + modem.b00 ... modem.b33 in that directory */
+ 	firmware-name = "qcom/sm7250/oneplus/avicii/modem.mdt";
+diff --git a/arch/arm64/boot/dts/qcom/sm7250.dtsi b/arch/arm64/boot/dts/qcom/sm7250.dtsi
+index e2279ea4a..31de3b6e9 100644
+--- a/arch/arm64/boot/dts/qcom/sm7250.dtsi
++++ b/arch/arm64/boot/dts/qcom/sm7250.dtsi
+@@ -651,6 +651,17 @@ modem_smp2p_in: slave-kernel {
+ 			interrupt-controller;
+ 			#interrupt-cells = <2>;
+ 		};
++
++		ipa_smp2p_out: ipa-ap-to-modem {
++			qcom,entry-name = "ipa";
++			#qcom,smem-state-cells = <1>;
++		};
++
++		ipa_smp2p_in: ipa-modem-to-ap {
++			qcom,entry-name = "ipa";
++			interrupt-controller;
++			#interrupt-cells = <2>;
++		};
+ 	};
+ 
+ 	soc: soc@0 {
+@@ -1834,6 +1845,49 @@ npu_noc: interconnect@9990000 {
+ 			qcom,bcm-voters = <&apps_bcm_voter>;
+ 		};
+ 
++		ipa: ipa@1e40000 {
++			compatible = "qcom,sm7250-ipa";
++
++			iommus = <&apps_smmu 0x520 0x0>;
++			reg = <0x0 0x01e40000 0x0 0x8000>,
++			      <0x0 0x01e50000 0x0 0x3000>,
++			      <0x0 0x01e04000 0x0 0x23000>;
++			reg-names = "ipa-reg",
++				    "ipa-shared",
++				    "gsi";
++
++			interrupts-extended = <&intc GIC_SPI 311 IRQ_TYPE_EDGE_RISING>,
++					      <&intc GIC_SPI 432 IRQ_TYPE_LEVEL_HIGH>,
++					      <&ipa_smp2p_in 0 IRQ_TYPE_EDGE_RISING>,
++					      <&ipa_smp2p_in 1 IRQ_TYPE_EDGE_RISING>;
++			interrupt-names = "ipa",
++					  "gsi",
++					  "ipa-clock-query",
++					  "ipa-setup-ready";
++
++			clocks = <&rpmhcc RPMH_IPA_CLK>;
++			clock-names = "core";
++
++			interconnects = <&aggre2_noc MASTER_IPA 0 &mc_virt SLAVE_EBI_CH0 0>,
++					<&aggre2_noc MASTER_IPA 0 &system_noc SLAVE_OCIMEM 0>,
++					<&gem_noc MASTER_AMPSS_M0 0 &config_noc SLAVE_IPA_CFG 0>;
++			interconnect-names = "memory", "imem", "config";
++
++			qcom,smem-states = <&ipa_smp2p_out 0>,
++					   <&ipa_smp2p_out 1>;
++			qcom,smem-state-names = "ipa-clock-enabled-valid",
++						"ipa-clock-enabled";
++
++			sram = <&ipa_modem_tables>;
++
++			status = "disabled";
++		};
++
++		/* IPA slice of IMEM: modem filter/route tables (downstream additional-mapping) */
++		ipa_modem_tables: sram@146a9000 {
++			reg = <0x0 0x146a9000 0x0 0x2000>;
++		};
++
+ 		tcsr_mutex: hwlock@1f40000 {
+ 			compatible = "qcom,tcsr-mutex";
+ 			reg = <0x0 0x01f40000 0x0 0x40000>;
+-- 
+2.53.0
+

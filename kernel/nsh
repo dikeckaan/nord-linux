@@ -1,0 +1,3 @@
+#!/bin/sh
+# nsh CMD: run a command as root on the phone (nord-linux initramfs) over the USB network
+exec ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=5 root@172.16.42.1 "$@"

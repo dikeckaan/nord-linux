@@ -1,0 +1,46 @@
+#!/bin/bash
+# Build the mainline kernel for OnePlus Nord (avicii) inside the nord-kbuild container.
+# Source tree and objects live in the nord-ksrc Docker volume (case-sensitive filesystem).
+# Output: kernel/out/{Image.gz,sm7250-oneplus-avicii.dtb,config}
+set -euo pipefail
+HERE=$(cd "$(dirname "$0")" && pwd)
+ROOT=$(dirname "$HERE")
+TAG=${KERNEL_TAG:-v7.3-rc7}
+UPSTREAM_REV=71944476a1394d0e6faa6ee95fb157a29dce6943   # lazybrar/avicii-mainline, 2026-10-25
+mkdir -p "$HERE/out"
+if [ ! -d "$ROOT/third_party/avicii-mainline" ]; then
+	git clone -q https://github.com/lazybrar/avicii-mainline "$ROOT/third_party/avicii-mainline"
+fi
+git -C "$ROOT/third_party/avicii-mainline" checkout -q "$UPSTREAM_REV"
+
+docker run --rm -i \
+  -v nord-ksrc:/src \
+  -v "$ROOT/third_party/avicii-mainline:/upstream:ro" \
+  -v "$HERE:/nord" \
+  -e TAG="$TAG" nord-kbuild bash -s <<'EOF'
+set -euo pipefail
+cd /src
+[ -d linux ] || git clone -q --depth 1 --branch "$TAG" https://github.com/torvalds/linux.git linux
+cd linux
+git config user.email build@nord; git config user.name build
+# Re-apply patches from a clean base every time so the tree always matches the repo.
+git reset -q --hard HEAD && git clean -qfdx
+base=$(git rev-list --max-parents=0 HEAD | tail -1)
+git reset -q --hard "$base"
+for p in /upstream/patches/*.patch; do git apply --index "$p"; done
+git commit -qm "avicii-mainline patches"
+for p in /nord/patches/*.patch; do [ -e "$p" ] || continue; echo "applying $(basename $p)"; git am -q "$p"; done
+O=/src/out
+mkdir -p $O
+make -s O=$O ARCH=arm64 defconfig
+ARCH=arm64 scripts/kconfig/merge_config.sh -m -O $O $O/.config /upstream/config/avicii*.config /nord/config/*.config >/dev/null
+make -s O=$O ARCH=arm64 olddefconfig
+make -s O=$O ARCH=arm64 -j"$(nproc)" Image.gz qcom/sm7250-oneplus-avicii.dtb
+cp $O/arch/arm64/boot/Image.gz $O/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dtb /nord/out/
+cp $O/.config /nord/out/config
+# report config symbols we asked for but did not get
+for f in /nord/config/*.config; do
+  grep -E '^CONFIG_' "$f" | while IFS= read -r l; do grep -qxF "$l" $O/.config || echo "MISSING: $l"; done
+done
+echo "built $(make -s O=$O kernelrelease)"
+EOF

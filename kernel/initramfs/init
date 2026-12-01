@@ -1,0 +1,123 @@
+#!/bin/sh
+# nord-linux bring-up initramfs (Alpine): USB NCM network + ACM serial, telnet + SSH,
+# firmware from the phone's own partitions, Qualcomm modem services, Wi-Fi.
+# Phone 172.16.42.1, host gets 172.16.42.2 by DHCP.
+# USB gadget part based on lazybrar/avicii-mainline initramfs/init (GPL-2.0).
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+mount -t proc proc /proc; mount -t sysfs sysfs /sys; mount -t devtmpfs dev /dev
+mkdir -p /dev/pts /run /tmp; mount -t devpts devpts /dev/pts
+mount -t tmpfs tmpfs /run; mount -t tmpfs tmpfs /tmp
+mount -t configfs configfs /sys/kernel/config
+mount -t debugfs debugfs /sys/kernel/debug 2>/dev/null
+mount -t pstore pstore /sys/fs/pstore 2>/dev/null
+[ -c /dev/watchdog0 ] && watchdog -t 5 -T 30 /dev/watchdog0
+hostname nord
+echo 1 > /proc/sys/kernel/sysrq
+log() { echo "nord: $*" > /dev/kmsg; }
+
+# Panel off: headless bring-up; an unrefreshed DSC panel shows garbage lines (and could burn in).
+blank() {
+	for b in /sys/class/backlight/*; do echo 0 > $b/brightness; echo 4 > $b/bl_power; done 2>/dev/null
+	for f in /sys/class/graphics/fb*/blank; do echo 4 > $f; done 2>/dev/null
+}
+blank
+
+# ---- USB gadget: NCM + ACM ----
+G=/sys/kernel/config/usb_gadget/g1
+mkdir -p $G/strings/0x409 $G/configs/c.1/strings/0x409
+echo 0x1d6b > $G/idVendor; echo 0x0104 > $G/idProduct
+echo nord-linux > $G/strings/0x409/serialnumber
+echo OnePlus > $G/strings/0x409/manufacturer
+echo "Nord Linux" > $G/strings/0x409/product
+echo "ncm+acm" > $G/configs/c.1/strings/0x409/configuration
+mkdir -p $G/functions/ncm.usb0
+echo 02:6e:6f:72:64:01 > $G/functions/ncm.usb0/host_addr
+echo 02:6e:6f:72:64:02 > $G/functions/ncm.usb0/dev_addr
+ln -s $G/functions/ncm.usb0 $G/configs/c.1/
+mkdir -p $G/functions/acm.GS0 && ln -s $G/functions/acm.GS0 $G/configs/c.1/
+i=0; while [ $i -lt 30 ]; do UDC=$(ls /sys/class/udc 2>/dev/null | head -n1); [ -n "$UDC" ] && break; sleep 1; i=$((i+1)); done
+log "udc=${UDC:-none}"
+[ -n "$UDC" ] && echo "$UDC" > $G/UDC
+ip link set lo up
+i=0; while [ $i -lt 10 ] && ! ip link show usb0 >/dev/null 2>&1; do sleep 1; i=$((i+1)); done
+ip addr add 172.16.42.1/24 dev usb0; ip link set usb0 up
+cat > /run/udhcpd.conf <<EOC
+start 172.16.42.2
+end 172.16.42.2
+interface usb0
+option subnet 255.255.255.0
+option lease 86400
+lease_file /run/udhcpd.leases
+EOC
+touch /run/udhcpd.leases
+busybox-extras udhcpd /run/udhcpd.conf
+busybox-extras telnetd -l /bin/sh
+mkdir -p /etc/dropbear; dropbear -R -E -p 22 2>/dev/null
+[ -c /dev/ttyGS0 ] && (while :; do setsid sh -c 'exec sh </dev/ttyGS0 >/dev/ttyGS0 2>&1'; sleep 1; done) &
+log "usb up: ssh root@172.16.42.1 / telnet 172.16.42.1"
+
+# ---- partition names (no udev here) ----
+mkdir -p /dev/disk/by-partlabel
+for u in /sys/class/block/*/uevent; do
+	n=$(sed -n 's/^PARTNAME=//p' $u); d=$(sed -n 's/^DEVNAME=//p' $u)
+	[ -n "$n" ] && ln -sf /dev/$d /dev/disk/by-partlabel/$n
+done
+slot=b  # firmware of the Android slot (identical NON-HLOS in both slots after an OTA)
+[ -e /dev/disk/by-partlabel/modem_$slot ] || slot=a
+
+# ---- firmware straight from the phone's partitions ----
+mkdir -p /run/fw/modem /run/fw/persist /run/fw/dsp
+mount -t vfat -o ro,shortname=lower /dev/disk/by-partlabel/modem_$slot /run/fw/modem
+mount -t ext4 -o ro /dev/disk/by-partlabel/persist /run/fw/persist
+mount -t ext4 -o ro /dev/disk/by-partlabel/dsp_$slot /run/fw/dsp
+FW=/lib/firmware/qcom/sm7250/oneplus/avicii
+mkdir -p $FW /lib/firmware/ath10k/WCN3990/hw1.0/avicii
+for f in /run/fw/modem/image/*; do [ -e "$FW/${f##*/}" ] || ln -s "$f" $FW/; done
+ln -sf /run/fw/persist/bdwlan.bin /lib/firmware/ath10k/WCN3990/hw1.0/avicii/board.bin
+# tqftpserv / modem look for these Android paths
+mkdir -p /readonly/firmware /vendor/firmware_mnt /vendor/rfs/msm/mpss/readonly
+ln -sf /run/fw/modem/image /readonly/firmware/image
+ln -sf /run/fw/modem/image /vendor/firmware_mnt/image
+ln -sf /run/fw/dsp /vendor/dsp
+log "firmware: $(ls $FW | wc -l) files from modem_$slot"
+
+# ---- Qualcomm services, then the modem (Wi-Fi runs inside it) ----
+mkdir -p /var/run /var/log
+start_modem() {
+	pd-mapper > /run/pd-mapper.log 2>&1 &
+	tqftpserv > /run/tqftpserv.log 2>&1 &
+	rmtfs -P -r -s > /run/rmtfs.log 2>&1 &
+	sleep 2
+	for r in /sys/class/remoteproc/remoteproc*; do
+		case "$(cat $r/name)" in modem|adsp) [ "$(cat $r/state)" = running ] || echo start > $r/state ;; esac
+	done
+	log "remoteprocs: $(for r in /sys/class/remoteproc/*; do echo -n "$(cat $r/name)=$(cat $r/state) "; done)"
+}
+grep -qw nord.nomodem /proc/cmdline || start_modem
+
+# ---- udev (ModemManager matches the IPA net port by udev tags), dbus, ModemManager ----
+udevd --daemon 2>/dev/null && { udevadm trigger --action=add; udevadm settle -t 10; }
+dbus-uuidgen --ensure; mkdir -p /run/dbus; dbus-daemon --system --fork 2>/dev/null
+(/usr/lib/polkit-1/polkitd --no-debug > /run/polkitd.log 2>&1 &)
+# wait for the modem's UIM service, then put the SIM on the primary session
+i=0; while [ $i -lt 30 ] && ! qrtr-lookup 2>/dev/null | grep -qE "^ +11 "; do sleep 1; i=$((i+1)); done
+nord-sim > /dev/kmsg 2>&1
+# ModemManager reads the ICCID of the last active slot but uses the primary session: with two
+# cards it sees the "SIM change" on every enable and re-probes forever. Until that is solved,
+# keep only the primary session's card powered (nord.dualsim on the cmdline keeps both).
+if ! grep -qw nord.dualsim /proc/cmdline; then
+	p=$(timeout 20 qmicli -d qrtr://0 --uim-get-card-status 2>/dev/null | sed -n "s/.*Primary GW:   slot '\([0-9]\)'.*/\1/p")
+	for s in 1 2; do [ -n "$p" ] && [ "$s" != "$p" ] && timeout 20 qmicli -d qrtr://0 --uim-sim-power-off=$s >/dev/null 2>&1; done
+	log "SIM: primary slot ${p:-none}, other slot powered off"
+fi
+setsid ModemManager > /run/mm.log 2>&1 < /dev/null &
+grep -qw nord.nodata /proc/cmdline || (sleep 5; nord-data up > /dev/kmsg 2>&1) &
+log "udev, dbus, ModemManager started"
+
+# keep the panel dark if a driver turned it back on
+( for i in 1 2 3 4 5 6; do sleep 10; blank; done ) &
+
+# No USB host after 90 s: reboot (lands back in Android once the slot is out of tries).
+( sleep 90; st=$(cat /sys/class/udc/*/state 2>/dev/null)
+  [ "$st" = configured ] || { log "no USB host ($st), rebooting"; reboot -f; } ) &
+exec sh -c 'while :; do sleep 3600; done'

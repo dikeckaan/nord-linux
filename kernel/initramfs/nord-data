@@ -1,0 +1,44 @@
+#!/bin/sh
+# nord-data [up|down|status] [APN]: mobile data through ModemManager, then configure the
+# QMAP mux interface (ModemManager reports the settings but does not apply them).
+# APN defaults to /etc/nord/apn, else "internet".
+APN=${2:-$(cat /etc/nord/apn 2>/dev/null)}; APN=${APN:-internet}
+mm() { mmcli -m any "$@" 2>&1; }
+bearer() { mmcli -m any | sed -n 's|.*Bearer/\([0-9]*\).*|\1|p' | tail -1; }
+field() { mmcli -b "$1" | sed -n "s/.*| *$2: //p; s/^ *$2: //p" | head -1 | tr -d ' '; }
+
+wait_registered() {
+	i=0
+	while [ $i -lt 60 ]; do
+		s=$(mmcli -m any 2>/dev/null | sed -n 's/.*  state: //p' | sed 's/\x1b\[[0-9;]*m//g' | head -1)
+		case "$s" in *registered*|*connected*) return 0 ;; *disabled*) mm -e >/dev/null ;; esac
+		sleep 2; i=$((i + 1))
+	done
+	echo "nord-data: modem not registered (state: ${s:-none})"; return 1
+}
+
+up() {
+	wait_registered || return 1
+	r=$(mm --simple-connect="apn=$APN,ip-type=ipv4")
+	echo "$r" | grep -q success || { echo "nord-data: $r"; return 1; }
+	b=$(bearer); ifc=$(field "$b" interface)
+	addr=$(field "$b" address); pfx=$(field "$b" prefix); gw=$(field "$b" gateway)
+	dns=$(field "$b" dns); mtu=$(field "$b" mtu)
+	ip link set rmnet_ipa0 up
+	ip addr flush dev "$ifc"; ip addr add "$addr/$pfx" dev "$ifc"
+	ip link set "$ifc" mtu "${mtu:-1500}" 2>/dev/null; ip link set "$ifc" up
+	ip route replace default via "$gw" dev "$ifc"
+	[ -n "$dns" ] && echo "$dns" | tr ',' '\n' | sed 's/^/nameserver /' > /etc/resolv.conf
+	# the PM8150 RTC is read-only from Linux: the clock starts in 1970 and TLS fails until synced
+	busybox ntpd -n -q -p time.cloudflare.com -p pool.ntp.org >/dev/null 2>&1 &
+	echo "nord-data: up on $ifc (apn $APN)"
+}
+
+down() { mm --simple-disconnect >/dev/null; echo "nord-data: down"; }
+
+case "${1:-up}" in
+	up) up ;;
+	down) down ;;
+	status) b=$(bearer); [ -n "$b" ] && mmcli -b "$b" | grep -E "connected|interface|prefix|mtu" || echo "no bearer" ;;
+	*) echo "usage: nord-data [up|down|status] [APN]"; exit 1 ;;
+esac
