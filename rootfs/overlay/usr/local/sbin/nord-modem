@@ -12,15 +12,23 @@ A=$(rproc adsp); M=$(rproc modem)
 # its own watchdog would kill it ~65 s later ("DOG detects stalled initialization"). A good boot
 # publishes the UIM service within 1-2 s and a restarted modem always comes up, so give it 6 s and
 # restart it ourselves. The ADSP starts after the modem.
-for try in 1 2 3 4 5 6; do
+wifi_was_up=
+for try in $(seq 1 12); do
 	[ "$(cat $M/state)" = running ] || echo start > $M/state
 	i=0; while [ $i -lt 6 ] && ! uim_up; do sleep 1; i=$((i+1)); done
 	uim_up && { echo "nord-modem: modem up after ${i}s (try $try)"; break; }
 
-	echo "nord-modem: modem stalled (try $try), restarting it"
+	echo "nord-modem: modem stalled (try $try at $(cut -d. -f1 /proc/uptime)s), restarting it"
+	# Wi-Fi (WCN3990) runs inside the modem: on a graceful modem stop ath10k_snoc keeps the interface up
+	# and does not recover, and the bus locks up when the modem comes back (seen 2026-12-02 over
+	# netconsole). Take Wi-Fi down first if it is there.
+	if ip link show wlan0 2>/dev/null | grep -q "state UP"; then
+		wifi_was_up=1; nmcli radio wifi off 2>/dev/null; ip link set wlan0 down 2>/dev/null; sleep 2
+	fi
 	echo stop > $M/state; sleep 1
 done
 [ -n "$A" ] && [ "$(cat $A/state)" != running ] && echo start > $A/state
+[ -n "$wifi_was_up" ] && nmcli radio wifi on 2>/dev/null
 /usr/local/sbin/nord-sim
 if [ ! -e /etc/nord/dualsim ]; then
 	p=$(qmicli -d qrtr://0 --uim-get-card-status 2>/dev/null | sed -n "s/.*Primary GW:   slot '\([0-9]\)'.*/\1/p")

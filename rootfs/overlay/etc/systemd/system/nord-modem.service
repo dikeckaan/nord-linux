@@ -8,6 +8,6 @@ Before=ModemManager.service
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/usr/local/sbin/nord-modem
-TimeoutStartSec=180
+TimeoutStartSec=900
 [Install]
 WantedBy=multi-user.target
