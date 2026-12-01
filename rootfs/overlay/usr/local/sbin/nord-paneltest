@@ -1,0 +1,15 @@
+#!/bin/sh
+# nord-paneltest [SLICE_HEIGHT|off]: re-enable the panel with that DSC slice height and draw 48-row colour bands
+P=/sys/module/panel_samsung_ams644vk04/parameters
+off() { for b in /sys/class/backlight/*; do echo 0 > $b/brightness; echo 4 > $b/bl_power; done; echo 4 > /sys/class/graphics/fb0/blank; }
+[ "$1" = off ] || echo "${1:-0}" > $P/slice_height; off; [ "$1" = off ] && exit 0
+echo 4 > /sys/class/graphics/fb0/blank; sleep 0.5; echo 0 > /sys/class/graphics/fb0/blank
+for b in /sys/class/backlight/*; do echo 0 > $b/bl_power; echo 400 > $b/brightness; done
+python3 -c "
+import struct
+W,H,S=1080,2400,4352
+cols=[0xff0000,0x00ff00,0x0000ff,0xffff00,0x00ffff,0xff00ff]
+buf=bytearray(S*H)
+for y in range(H):
+    buf[y*S:y*S+W*4]=struct.pack(\"<I\",cols[(y//48)%6])*W
+open(\"/dev/fb0\",\"r+b\",buffering=0).write(buf)"

@@ -15,12 +15,11 @@ hostname nord
 echo 1 > /proc/sys/kernel/sysrq
 log() { echo "nord: $*" > /dev/kmsg; }
 
-# Panel off: headless bring-up; an unrefreshed DSC panel shows garbage lines (and could burn in).
+# The installed system shows its console on the panel; the bring-up shell below keeps it dark.
 blank() {
 	for b in /sys/class/backlight/*; do echo 0 > $b/brightness; echo 4 > $b/bl_power; done 2>/dev/null
 	for f in /sys/class/graphics/fb*/blank; do echo 4 > $f; done 2>/dev/null
 }
-blank
 
 # ---- USB gadget: NCM + ACM ----
 G=/sys/kernel/config/usb_gadget/g1
@@ -65,6 +64,8 @@ if ! grep -qw nord.rescue /proc/cmdline; then
 	log "no usable nordroot (${rootdev:-not found}), staying in the bring-up initramfs"
 	umount /newroot 2>/dev/null
 fi
+
+blank
 
 cat > /run/udhcpd.conf <<EOC
 start 172.16.42.2

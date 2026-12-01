@@ -1,0 +1,33 @@
+From e66a97e561191f0c63002e8f63a5367731470f44 Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Tue, 1 Dec 2026 20:20:20 +0000
+Subject: [PATCH 2/2] drm/msm/dpu: use the downstream tear check sync height
+ for command mode
+
+---
+ drivers/gpu/drm/msm/disp/dpu1/dpu_encoder_phys_cmd.c | 7 ++++---
+ 1 file changed, 4 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder_phys_cmd.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder_phys_cmd.c
+index 45079ee59..6e078b9f6 100644
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder_phys_cmd.c
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder_phys_cmd.c
+@@ -388,11 +388,12 @@ static void dpu_encoder_phys_cmd_tearcheck_config(
+ 				(mode->vtotal * drm_mode_vrefresh(mode));
+ 
+ 	/*
+-	 * Set the sync_cfg_height to twice vtotal so that if we lose a
+-	 * TE event coming from the display TE pin we won't stall immediately
++	 * Like the downstream driver, set sync_cfg_height near the register
++	 * maximum: this in effect disables the TE the hardware generates
++	 * itself, since the panel's TE arrives first.
+ 	 */
+ 	tc_cfg.hw_vsync_mode = 1;
+-	tc_cfg.sync_cfg_height = mode->vtotal * 2;
++	tc_cfg.sync_cfg_height = 0xfff0;
+ 	tc_cfg.vsync_init_val = mode->vdisplay;
+ 	tc_cfg.sync_threshold_start = DEFAULT_TEARCHECK_SYNC_THRESH_START;
+ 	tc_cfg.sync_threshold_continue = DEFAULT_TEARCHECK_SYNC_THRESH_CONTINUE;
+-- 
+2.53.0
+

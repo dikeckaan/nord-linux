@@ -73,8 +73,7 @@ def inputs():
 
 def main():
     devs = inputs()
-    # start dark: the panel output is not right yet (see README), the power key turns it on
-    on = os.environ.get("NORD_SCREEN_START", "off") == "on"
+    on = os.environ.get("NORD_SCREEN_START", "on") == "on"
     screen(on)
     last = time.monotonic()
     pressed = None

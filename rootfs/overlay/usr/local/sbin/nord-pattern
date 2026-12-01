@@ -1,0 +1,9 @@
+#!/usr/bin/python3
+# nord-pattern: draw 48-row colour bands into /dev/fb0 (no modeset)
+import struct
+W, H, S = 1080, 2400, 4352
+cols = [0xff0000, 0x00ff00, 0x0000ff, 0xffff00, 0x00ffff, 0xff00ff]
+buf = bytearray(S * H)
+for y in range(H):
+    buf[y*S:y*S+W*4] = struct.pack("<I", cols[(y // 48) % 6]) * W
+open("/dev/fb0", "r+b", buffering=0).write(buf)

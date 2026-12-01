@@ -1,18 +1,38 @@
-From 54c949edce93bd78db7368fa53878b311441bcb1 Mon Sep 17 00:00:00 2001
+From 87ea39e368e588c52dd2fbcaaf14c5ea101b0b17 Mon Sep 17 00:00:00 2001
 From: build <build@nord>
-Date: Tue, 1 Dec 2026 18:10:03 +0000
-Subject: [PATCH] drm/panel: ams644vk04: send all commands as DCS long writes
- like downstream
+Date: Tue, 1 Dec 2026 20:20:19 +0000
+Subject: [PATCH 1/2] drm/panel: ams644vk04: make the DSC output work like
+ downstream
 
+On the OnePlus Nord this panel decoded only the first DSC slice of every
+144 lines: the rest of the screen stayed garbage, whatever the PPS, slice
+height, link rate or number of DSC encoders. The downstream driver, logged
+with its dsi_cmd_log_switch, does three things the driver did not:
+
+- every command goes out as a DCS long write (0x39), also the 2-byte ones;
+- after display on it sends the PPS again, generated from the DSC
+  configuration (what the DSI host programs into its encoder), as a
+  standard PPS packet, then display off, the level 2 key on and off 50 ms
+  apart and display on ("post on backlight");
+- the DSI link runs at 832 Mbps (qcom,mdss-dsi-panel-clockrate).
+
+Do the same; the PPS packet after display on is what fixes the picture.
 ---
- .../gpu/drm/panel/panel-samsung-ams644vk04.c  | 209 +++++++++++-------
- 1 file changed, 123 insertions(+), 86 deletions(-)
+ .../gpu/drm/panel/panel-samsung-ams644vk04.c  | 186 ++++++++++++------
+ 1 file changed, 128 insertions(+), 58 deletions(-)
 
 diff --git a/drivers/gpu/drm/panel/panel-samsung-ams644vk04.c b/drivers/gpu/drm/panel/panel-samsung-ams644vk04.c
-index a2046dfbb..c5537872c 100644
+index bbd8ddf3b..0f90ae5ee 100644
 --- a/drivers/gpu/drm/panel/panel-samsung-ams644vk04.c
 +++ b/drivers/gpu/drm/panel/panel-samsung-ams644vk04.c
-@@ -24,6 +24,8 @@
+@@ -17,15 +17,28 @@
+ #include <linux/regulator/consumer.h>
+ 
+ #include <drm/display/drm_dsc.h>
++#include <drm/display/drm_dsc_helper.h>
+ #include <drm/drm_connector.h>
+ #include <drm/drm_crtc.h>
+ #include <drm/drm_mipi_dsi.h>
  #include <drm/drm_modes.h>
  #include <drm/drm_panel.h>
  
@@ -21,7 +41,20 @@ index a2046dfbb..c5537872c 100644
  #define AMS644VK04_WIDTH		1080
  #define AMS644VK04_HEIGHT		2400
  
-@@ -80,6 +82,41 @@ static inline struct ams644vk04 *to_ams644vk04(struct drm_panel *panel)
++/*
++ * In command mode the msm DSI host derives the link rate from the mode's
++ * pixel clock, with hdisplay scaled by the DSC ratio and the porches counted
++ * as transfer overhead.  The downstream front porch (52) gives 599 Mbps per
++ * lane, too little for a DSC line plus the per-packet overhead: the panel
++ * then decodes only every third slice row (garbage stripes).  This front
++ * porch brings the link to downstream's 830 Mbps (qcom,mdss-dsi-panel-clockrate).
++ */
++#define AMS644VK04_HFP			229
++
+ #define AMS644VK04_MAX_BRIGHTNESS	0x7ff
+ #define AMS644VK04_DEFAULT_BRIGHTNESS	0x140
+ 
+@@ -69,6 +82,41 @@ static inline struct ams644vk04 *to_ams644vk04(struct drm_panel *panel)
   * for the same slice geometry (SCR1-style rate control parameters), but it is
   * the combination known to work with this panel.
   */
@@ -63,116 +96,20 @@ index a2046dfbb..c5537872c 100644
  static const u8 ams644vk04_pps_cmd[] = {
  	0x9e, 0x11, 0x00, 0x00, 0x89, 0x30, 0x80, 0x09,
  	0x60, 0x04, 0x38, 0x00, 0x30, 0x02, 0x1c, 0x02,
-@@ -127,7 +164,7 @@ static void ams644vk04_send_pps(struct mipi_dsi_multi_context *dsi_ctx)
- 	case 1:
- 		buf[0] = 0x9e;
- 		memcpy(buf + 1, &pps, 88);
--		mipi_dsi_dcs_write_buffer_multi(dsi_ctx, buf, sizeof(buf));
-+		ams644vk04_lw(dsi_ctx, buf, sizeof(buf));
- 		break;
- 	case 2:
- 		mipi_dsi_picture_parameter_set_multi(dsi_ctx, &pps);
-@@ -138,7 +175,7 @@ static void ams644vk04_send_pps(struct mipi_dsi_multi_context *dsi_ctx)
- 			buf[11] = pps_slice_height >> 8;
- 			buf[12] = pps_slice_height & 0xff;
- 		}
--		mipi_dsi_dcs_write_buffer_multi(dsi_ctx, buf, sizeof(buf));
-+		ams644vk04_lw(dsi_ctx, buf, sizeof(buf));
- 	}
- }
+@@ -86,67 +134,88 @@ static const u8 ams644vk04_pps_cmd[] = {
  
-@@ -154,48 +191,48 @@ MODULE_PARM_DESC(ana6705, "panel has the ANA6705 driver IC (applies at the next
- 
- static void ams644vk04_send_on_ana6705(struct mipi_dsi_multi_context *dsi_ctx, bool hz90)
+ static void ams644vk04_send_on(struct mipi_dsi_multi_context *dsi_ctx, bool hz90)
  {
--	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x9d, 0x01);
-+	AMS_LW(dsi_ctx, 0x9d, 0x01);
- 	ams644vk04_send_pps(dsi_ctx);
- 	mipi_dsi_dcs_exit_sleep_mode_multi(dsi_ctx);
- 	mipi_dsi_msleep(dsi_ctx, 20);
--	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf0, 0x5a, 0x5a);
-+	AMS_LW(dsi_ctx, 0xf0, 0x5a, 0x5a);
- 	mipi_dsi_dcs_set_tear_on_multi(dsi_ctx, MIPI_DSI_DCS_TEAR_MODE_VBLANK);
--	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf0, 0xa5, 0xa5);
-+	AMS_LW(dsi_ctx, 0xf0, 0xa5, 0xa5);
- 	mipi_dsi_dcs_set_column_address_multi(dsi_ctx, 0, AMS644VK04_WIDTH - 1);
- 	mipi_dsi_dcs_set_page_address_multi(dsi_ctx, 0, AMS644VK04_HEIGHT - 1);
--	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf0, 0x5a, 0x5a);
--	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb0, 0x05);
--	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xd7, 0x07, 0x02, 0x40);
--	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf0, 0xa5, 0xa5);
--	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf0, 0x5a, 0x5a);
--	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb0, 0x02);
--	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf8, 0xc4);
--	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb0, 0x04);
--	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf8, 0x41, 0x47, 0x11, 0xb8, 0xb8);
--	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb0, 0x02);
--	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf8, 0xcc);
--	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf0, 0xa5, 0xa5);
--	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf0, 0x5a, 0x5a);
--	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb0, 0x3b);
--	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf5, 0x25);
--	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf0, 0xa5, 0xa5);
--	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf0, 0x5a, 0x5a);
--	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb0, 0x06);
--	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb7, 0x01);
--	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb0, 0x05);
--	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb7, 0x13);
--	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf0, 0xa5, 0xa5);
--	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x53, 0x20);
--	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf0, 0x5a, 0x5a);
-+	AMS_LW(dsi_ctx, 0xf0, 0x5a, 0x5a);
-+	AMS_LW(dsi_ctx, 0xb0, 0x05);
-+	AMS_LW(dsi_ctx, 0xd7, 0x07, 0x02, 0x40);
-+	AMS_LW(dsi_ctx, 0xf0, 0xa5, 0xa5);
-+	AMS_LW(dsi_ctx, 0xf0, 0x5a, 0x5a);
-+	AMS_LW(dsi_ctx, 0xb0, 0x02);
-+	AMS_LW(dsi_ctx, 0xf8, 0xc4);
-+	AMS_LW(dsi_ctx, 0xb0, 0x04);
-+	AMS_LW(dsi_ctx, 0xf8, 0x41, 0x47, 0x11, 0xb8, 0xb8);
-+	AMS_LW(dsi_ctx, 0xb0, 0x02);
-+	AMS_LW(dsi_ctx, 0xf8, 0xcc);
-+	AMS_LW(dsi_ctx, 0xf0, 0xa5, 0xa5);
-+	AMS_LW(dsi_ctx, 0xf0, 0x5a, 0x5a);
-+	AMS_LW(dsi_ctx, 0xb0, 0x3b);
-+	AMS_LW(dsi_ctx, 0xf5, 0x25);
-+	AMS_LW(dsi_ctx, 0xf0, 0xa5, 0xa5);
-+	AMS_LW(dsi_ctx, 0xf0, 0x5a, 0x5a);
-+	AMS_LW(dsi_ctx, 0xb0, 0x06);
-+	AMS_LW(dsi_ctx, 0xb7, 0x01);
-+	AMS_LW(dsi_ctx, 0xb0, 0x05);
-+	AMS_LW(dsi_ctx, 0xb7, 0x13);
-+	AMS_LW(dsi_ctx, 0xf0, 0xa5, 0xa5);
-+	AMS_LW(dsi_ctx, 0x53, 0x20);
-+	AMS_LW(dsi_ctx, 0xf0, 0x5a, 0x5a);
- 	if (hz90)
--		mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x60, 0x10);
-+		AMS_LW(dsi_ctx, 0x60, 0x10);
- 	else
--		mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x60, 0x00);
--	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf0, 0xa5, 0xa5);
--	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf0, 0x5a, 0x5a);
--	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x55, 0x00);
-+		AMS_LW(dsi_ctx, 0x60, 0x00);
-+	AMS_LW(dsi_ctx, 0xf0, 0xa5, 0xa5);
-+	AMS_LW(dsi_ctx, 0xf0, 0x5a, 0x5a);
-+	AMS_LW(dsi_ctx, 0x55, 0x00);
- 	mipi_dsi_msleep(dsi_ctx, 110);
--	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf0, 0xa5, 0xa5);
-+	AMS_LW(dsi_ctx, 0xf0, 0xa5, 0xa5);
- 	mipi_dsi_dcs_set_display_on_multi(dsi_ctx);
- }
- 
-@@ -206,67 +243,67 @@ static void ams644vk04_send_on(struct mipi_dsi_multi_context *dsi_ctx, bool hz90
- 		return;
- 	}
- 
 -	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf0, 0x5a, 0x5a);
 -	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x9d, 0x01);
+-	mipi_dsi_dcs_write_buffer_multi(dsi_ctx, ams644vk04_pps_cmd, sizeof(ams644vk04_pps_cmd));
+-	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf0, 0xa5, 0xa5);
++	struct ams644vk04 *ctx = mipi_dsi_get_drvdata(dsi_ctx->dsi);
++	struct drm_dsc_picture_parameter_set pps;
++
 +	AMS_LW(dsi_ctx, 0xf0, 0x5a, 0x5a);
 +	AMS_LW(dsi_ctx, 0x9d, 0x01);
- 	ams644vk04_send_pps(dsi_ctx);
--	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf0, 0xa5, 0xa5);
++	ams644vk04_lw(dsi_ctx, ams644vk04_pps_cmd, sizeof(ams644vk04_pps_cmd));
 +	AMS_LW(dsi_ctx, 0xf0, 0xa5, 0xa5);
  	mipi_dsi_dcs_exit_sleep_mode_multi(dsi_ctx);
  	mipi_dsi_msleep(dsi_ctx, 20);
@@ -277,27 +214,67 @@ index a2046dfbb..c5537872c 100644
  	}
 -	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf0, 0xa5, 0xa5);
 +	AMS_LW(dsi_ctx, 0xf0, 0xa5, 0xa5);
++	mipi_dsi_dcs_set_display_on_multi(dsi_ctx);
++
++	/*
++	 * What the downstream driver sends next (logged with its
++	 * dsi_cmd_log_switch): the PPS generated from the DSC configuration as a
++	 * standard PPS packet (the same parameters the DSI host programs into its
++	 * DSC encoder), after display on, then its "post on backlight"
++	 * sequence: display off, the level 2 key on and off 50 ms apart, display
++	 * on.  Without this the panel decodes only the first slice of every
++	 * 144 lines.
++	 */
++	drm_dsc_pps_payload_pack(&pps, &ctx->dsc);
++	mipi_dsi_picture_parameter_set_multi(dsi_ctx, &pps);
++	mipi_dsi_dcs_set_display_off_multi(dsi_ctx);
++	AMS_LW(dsi_ctx, 0xf0, 0x5a, 0x5a);
++	mipi_dsi_msleep(dsi_ctx, 50);
++	AMS_LW(dsi_ctx, 0xf0, 0xa5, 0xa5);
++	mipi_dsi_msleep(dsi_ctx, 50);
  	mipi_dsi_dcs_set_display_on_multi(dsi_ctx);
  }
  
-@@ -370,7 +407,7 @@ static int ams644vk04_prepare(struct drm_panel *panel)
- 		u8 rb[96];
- 		int i, n;
+@@ -260,6 +329,7 @@ static int ams644vk04_prepare(struct drm_panel *panel)
+ static int ams644vk04_unprepare(struct drm_panel *panel)
+ {
+ 	struct ams644vk04 *ctx = to_ams644vk04(panel);
++
+ 	struct device *dev = &ctx->dsi->dev;
+ 	struct mipi_dsi_multi_context dsi_ctx = { .dsi = ctx->dsi };
  
--		mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf0, 0x5a, 0x5a);
-+		AMS_LW(&dsi_ctx, 0xf0, 0x5a, 0x5a);
- 		mipi_dsi_set_maximum_return_packet_size(ctx->dsi, 88);
- 		for (i = 0; i < ARRAY_SIZE(regs); i++) {
- 			memset(rb, 0, sizeof(rb));
-@@ -379,7 +416,7 @@ static int ams644vk04_prepare(struct drm_panel *panel)
- 			if (n > 0)
- 				print_hex_dump(KERN_INFO, "ams644vk04 rb: ", DUMP_PREFIX_OFFSET, 16, 1, rb, n, false);
- 		}
--		mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf0, 0xa5, 0xa5);
-+		AMS_LW(&dsi_ctx, 0xf0, 0xa5, 0xa5);
- 	}
- 
- 	ctx->prepared = true;
+@@ -283,11 +353,11 @@ static int ams644vk04_unprepare(struct drm_panel *panel)
+  */
+ static const struct drm_display_mode ams644vk04_modes[] = {
+ 	{	/* 60 Hz */
+-		.clock = (1080 + 52 + 24 + 24) * (2400 + 1208 + 4 + 8) * 60 / 1000,
++		.clock = (1080 + AMS644VK04_HFP + 24 + 24) * (2400 + 1208 + 4 + 8) * 60 / 1000,
+ 		.hdisplay = 1080,
+-		.hsync_start = 1080 + 52,
+-		.hsync_end = 1080 + 52 + 24,
+-		.htotal = 1080 + 52 + 24 + 24,
++		.hsync_start = 1080 + AMS644VK04_HFP,
++		.hsync_end = 1080 + AMS644VK04_HFP + 24,
++		.htotal = 1080 + AMS644VK04_HFP + 24 + 24,
+ 		.vdisplay = 2400,
+ 		.vsync_start = 2400 + 1208,
+ 		.vsync_end = 2400 + 1208 + 4,
+@@ -297,11 +367,11 @@ static const struct drm_display_mode ams644vk04_modes[] = {
+ 		.type = DRM_MODE_TYPE_DRIVER | DRM_MODE_TYPE_PREFERRED,
+ 	},
+ 	{	/* 90 Hz */
+-		.clock = (1080 + 52 + 24 + 24) * (2400 + 4 + 4 + 8) * 90 / 1000,
++		.clock = (1080 + AMS644VK04_HFP + 24 + 24) * (2400 + 4 + 4 + 8) * 90 / 1000,
+ 		.hdisplay = 1080,
+-		.hsync_start = 1080 + 52,
+-		.hsync_end = 1080 + 52 + 24,
+-		.htotal = 1080 + 52 + 24 + 24,
++		.hsync_start = 1080 + AMS644VK04_HFP,
++		.hsync_end = 1080 + AMS644VK04_HFP + 24,
++		.htotal = 1080 + AMS644VK04_HFP + 24 + 24,
+ 		.vdisplay = 2400,
+ 		.vsync_start = 2400 + 4,
+ 		.vsync_end = 2400 + 4 + 4,
 -- 
 2.53.0
 

@@ -1,0 +1,10 @@
+#!/usr/bin/python3
+# nord-poke ADDR [VALUE]: read or write one 32-bit register via /dev/mem (debugging only)
+import mmap, os, struct, sys
+a = int(sys.argv[1], 16); pg = a & ~0xfff
+fd = os.open("/dev/mem", os.O_RDWR | os.O_SYNC)
+m = mmap.mmap(fd, 0x1000, mmap.MAP_SHARED, mmap.PROT_READ | mmap.PROT_WRITE, offset=pg)
+old = struct.unpack_from("<I", m, a - pg)[0]
+if len(sys.argv) > 2:
+    struct.pack_into("<I", m, a - pg, int(sys.argv[2], 16))
+print("%08x: %08x -> %08x" % (a, old, struct.unpack_from("<I", m, a - pg)[0]))
