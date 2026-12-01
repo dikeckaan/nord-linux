@@ -1,0 +1,16 @@
+#!/bin/sh
+# nord-netconsole: stream the kernel log over the USB network to the host (172.16.42.2:6666, UDP), so a hang
+# that resets the phone without a trace still leaves its last messages on the host (ramoops does not survive:
+# the bootloader clears RAM on every reset). Listen on the host with: nc -lku 6666
+T=/sys/kernel/config/netconsole/usb
+[ -d /sys/kernel/config/netconsole ] || exit 0
+mkdir -p $T 2>/dev/null
+[ "$(cat $T/enabled 2>/dev/null)" = 1 ] && exit 0
+echo usb0 > $T/dev_name
+echo 172.16.42.1 > $T/local_ip
+echo 172.16.42.2 > $T/remote_ip
+echo 6666 > $T/remote_port
+echo 02:6e:6f:72:64:01 > $T/remote_mac
+echo 1 > $T/extended 2>/dev/null
+echo 1 > $T/enabled
+dmesg -n 8

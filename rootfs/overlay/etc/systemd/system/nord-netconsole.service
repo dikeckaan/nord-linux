@@ -1,0 +1,10 @@
+[Unit]
+Description=Nord: kernel log to the USB host over netconsole
+After=nord-usb.service
+Wants=nord-usb.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/nord-netconsole
+[Install]
+WantedBy=multi-user.target
