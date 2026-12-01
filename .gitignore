@@ -3,3 +3,4 @@ cache/
 firmware/
 kernel/out/
 third_party/
+rootfs/overlay/usr/lib/firmware/

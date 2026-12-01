@@ -1,0 +1,21 @@
+#!/bin/sh
+# Expose the phone's own firmware (modem_X NON-HLOS, persist, dsp_X) where the kernel and the
+# Qualcomm daemons look for it. Nothing is copied off the device; everything is mounted read-only.
+set -e
+slot=b; [ -e /dev/disk/by-partlabel/modem_$slot ] || slot=a
+mkdir -p /run/fw/modem /run/fw/persist /run/fw/dsp
+mountpoint -q /run/fw/modem   || mount -t vfat -o ro,shortname=lower /dev/disk/by-partlabel/modem_$slot /run/fw/modem
+mountpoint -q /run/fw/persist || mount -t ext4 -o ro /dev/disk/by-partlabel/persist /run/fw/persist
+mountpoint -q /run/fw/dsp     || mount -t ext4 -o ro /dev/disk/by-partlabel/dsp_$slot /run/fw/dsp
+FW=/run/firmware/qcom/sm7250/oneplus/avicii
+mkdir -p $FW /run/firmware/ath10k/WCN3990/hw1.0/avicii
+for f in /run/fw/modem/image/*; do ln -sf "$f" $FW/; done
+# older pd-mapper only looks under /lib/firmware: link the modem image there too (real files win)
+LFW=/usr/lib/firmware/qcom/sm7250/oneplus/avicii; mkdir -p $LFW
+for f in /run/fw/modem/image/*; do t=$LFW/${f##*/}; [ -e "$t" ] && [ ! -L "$t" ] || ln -sfn "$f" "$t"; done
+# files pulled from Android's /vendor (installed into the rootfs) win over the modem partition
+for f in /usr/lib/firmware/qcom/sm7250/oneplus/avicii/*; do [ -e "$f" ] && ln -sf "$f" $FW/; done
+ln -sf /run/fw/persist/bdwlan.bin /run/firmware/ath10k/WCN3990/hw1.0/avicii/board.bin
+mkdir -p /run/readonly/firmware; ln -sfn /run/fw/modem/image /run/readonly/firmware/image
+echo -n /run/firmware > /sys/module/firmware_class/parameters/path
+echo "nord-firmware: $(ls $FW | wc -l) files from modem_$slot"

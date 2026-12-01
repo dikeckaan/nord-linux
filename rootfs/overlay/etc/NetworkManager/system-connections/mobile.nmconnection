@@ -1,0 +1,13 @@
+[connection]
+id=mobile
+type=gsm
+autoconnect=true
+
+[gsm]
+apn=internet
+
+[ipv4]
+method=auto
+
+[ipv6]
+method=auto

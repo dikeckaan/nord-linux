@@ -1,0 +1,8 @@
+[Unit]
+Description=Nord: USB network address and DHCP for the computer
+After=network-pre.target
+[Service]
+ExecStart=/usr/local/sbin/nord-usb
+Restart=on-failure
+[Install]
+WantedBy=multi-user.target

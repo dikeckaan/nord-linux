@@ -41,6 +41,31 @@ log "udc=${UDC:-none}"
 ip link set lo up
 i=0; while [ $i -lt 10 ] && ! ip link show usb0 >/dev/null 2>&1; do sleep 1; i=$((i+1)); done
 ip addr add 172.16.42.1/24 dev usb0; ip link set usb0 up
+
+# ---- hand over to the installed system on the "nordroot" partition ----
+# The USB gadget and usb0 are kernel state and survive switch_root; the installed system takes over
+# DHCP, SSH and the modem. Anything going wrong falls through to the bring-up services below.
+if ! grep -qw nord.rescue /proc/cmdline; then
+	rootdev=
+	i=0
+	while [ $i -lt 10 ] && [ -z "$rootdev" ]; do
+		for u in /sys/class/block/*/uevent; do
+			grep -q '^PARTNAME=nordroot$' $u && rootdev=/dev/$(sed -n 's/^DEVNAME=//p' $u)
+		done
+		[ -n "$rootdev" ] || { sleep 1; i=$((i+1)); }
+	done
+	mkdir -p /newroot
+	if [ -n "$rootdev" ] && mount -t ext4 -o noatime "$rootdev" /newroot && [ -x /newroot/lib/systemd/systemd ]; then
+		log "switching to the system on $rootdev"
+		killall watchdog 2>/dev/null   # systemd feeds it from here (RuntimeWatchdogSec)
+		umount /sys/kernel/debug /sys/fs/pstore 2>/dev/null
+		for m in dev proc sys run; do mount -o move /$m /newroot/$m; done
+		exec switch_root /newroot /lib/systemd/systemd
+	fi
+	log "no usable nordroot (${rootdev:-not found}), staying in the bring-up initramfs"
+	umount /newroot 2>/dev/null
+fi
+
 cat > /run/udhcpd.conf <<EOC
 start 172.16.42.2
 end 172.16.42.2

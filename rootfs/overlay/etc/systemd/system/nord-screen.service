@@ -1,0 +1,9 @@
+[Unit]
+Description=Nord: power key toggles the screen, idle timeout
+After=systemd-udev-settle.service systemd-logind.service
+[Service]
+ExecStart=/usr/local/sbin/nord-screen
+Restart=always
+RestartSec=2
+[Install]
+WantedBy=multi-user.target

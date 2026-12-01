@@ -1,0 +1,12 @@
+[Unit]
+Description=Nord: firmware from the phone's partitions
+DefaultDependencies=no
+After=systemd-udev-settle.service local-fs.target
+Wants=systemd-udev-settle.service
+Before=rmtfs.service tqftpserv.service pd-mapper.service nord-modem.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/nord-firmware
+[Install]
+WantedBy=sysinit.target

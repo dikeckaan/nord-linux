@@ -1,0 +1,19 @@
+#!/bin/sh
+# nord-sim: bind the first ready SIM application to the primary GW provisioning session.
+# The Nord's modem is dual-SIM; with only slot 2 populated the card ends up on the
+# secondary session and ModemManager reports "sim-missing".
+q() { timeout 20 qmicli -d qrtr://0 "$@" 2>/dev/null; }
+status=$(q --uim-get-card-status) || { echo "nord-sim: no UIM service"; exit 1; }
+echo "$status" | grep -q "Primary GW:   slot" && { echo "nord-sim: primary session already bound"; exit 0; }
+for slot in 1 2; do
+	block=$(echo "$status" | awk -v s="Slot [$slot]:" 'index($0, s) == 1 {f=1; next} /^Slot / {f=0} f')
+	echo "$block" | grep -q "Card state: 'present'" || continue
+	aid=$(echo "$block" | grep -m1 -A1 "Application ID" | tail -1 | tr -d ' \t')
+	[ -n "$aid" ] || continue
+	q --uim-change-provisioning-session="session-type=secondary-gw-provisioning,activate=no" >/dev/null
+	sleep 1
+	if q --uim-change-provisioning-session="slot=$slot,activate=yes,session-type=primary-gw-provisioning,aid=$aid" >/dev/null; then
+		echo "nord-sim: slot $slot bound as primary"; exit 0
+	fi
+done
+echo "nord-sim: no usable SIM"; exit 1

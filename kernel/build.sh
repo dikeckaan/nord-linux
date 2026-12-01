@@ -32,15 +32,23 @@ git commit -qm "avicii-mainline patches"
 for p in /nord/patches/*.patch; do [ -e "$p" ] || continue; echo "applying $(basename $p)"; git am -q "$p"; done
 O=/src/out
 mkdir -p $O
-make -s O=$O ARCH=arm64 defconfig
+# LOCALVERSION= (set but empty) stops setlocalversion from appending "+" for the git tree, so the
+# release is exactly 7.x-rcN + CONFIG_LOCALVERSION and stays the same from build to build.
+mk() { make -s O=$O ARCH=arm64 LOCALVERSION= "$@"; }
+mk defconfig
 ARCH=arm64 scripts/kconfig/merge_config.sh -m -O $O $O/.config /upstream/config/avicii*.config /nord/config/*.config >/dev/null
-make -s O=$O ARCH=arm64 olddefconfig
-make -s O=$O ARCH=arm64 -j"$(nproc)" Image.gz qcom/sm7250-oneplus-avicii.dtb
+mk olddefconfig
+mk -j"$(nproc)" Image.gz qcom/sm7250-oneplus-avicii.dtb modules
+rm -rf $O/modroot; mk INSTALL_MOD_PATH=$O/modroot INSTALL_MOD_STRIP=1 modules_install
+rm -f $O/modroot/lib/modules/*/build $O/modroot/lib/modules/*/source  # before the move below
+# usrmerged rootfs: ship usr/lib/modules so extracting at / never touches the /lib symlink
+mkdir -p $O/modroot/usr && mv $O/modroot/lib $O/modroot/usr/lib
+tar -C $O/modroot -czf /nord/out/modules.tar.gz usr
 cp $O/arch/arm64/boot/Image.gz $O/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dtb /nord/out/
 cp $O/.config /nord/out/config
 # report config symbols we asked for but did not get
 for f in /nord/config/*.config; do
   grep -E '^CONFIG_' "$f" | while IFS= read -r l; do grep -qxF "$l" $O/.config || echo "MISSING: $l"; done
 done
-echo "built $(make -s O=$O kernelrelease)"
+echo "built $(mk kernelrelease)"
 EOF

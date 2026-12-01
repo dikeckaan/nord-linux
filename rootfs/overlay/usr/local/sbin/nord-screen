@@ -1,0 +1,95 @@
+#!/usr/bin/python3
+"""nord-screen: turn the OnePlus Nord's panel on and off with the power key.
+
+A short press of the power key toggles the screen. While it is on, it goes off by itself after
+IDLE seconds without touch or key input (the panel is OLED: a static text console burns in).
+A long press is left to systemd-logind (HandlePowerKeyLongPress=poweroff in logind.conf.d).
+Off means the fbdev console blanked (DRM disables the CRTC and the DSI panel) and backlight off.
+"""
+import glob
+import os
+import select
+import struct
+import time
+
+IDLE = int(os.environ.get("NORD_SCREEN_IDLE", "180"))
+BRIGHTNESS = int(os.environ.get("NORD_SCREEN_BRIGHTNESS", "700"))
+LONG = 1.5            # a press held longer than this is logind's, not ours
+EV_KEY, KEY_POWER = 1, 116
+EVENT = struct.Struct("llHHi")
+
+
+def write(path, value):
+    try:
+        with open(path, "w") as f:
+            f.write(str(value))
+    except OSError:
+        pass
+
+
+def screen(on):
+    for bl in glob.glob("/sys/class/backlight/*"):
+        if on:
+            write(bl + "/bl_power", 0)
+            write(bl + "/brightness", BRIGHTNESS)
+        else:
+            write(bl + "/brightness", 0)
+            write(bl + "/bl_power", 4)
+    for fb in glob.glob("/sys/class/graphics/fb*/blank"):
+        write(fb, 0 if on else 4)
+
+
+def inputs():
+    devs = {}
+    for path in glob.glob("/dev/input/event*"):
+        try:
+            with open("/sys/class/input/%s/device/name" % os.path.basename(path)) as f:
+                name = f.read().strip()
+        except OSError:
+            continue
+        if name == "aw8697-haptics":
+            continue
+        try:
+            devs[os.open(path, os.O_RDONLY | os.O_NONBLOCK)] = name
+        except OSError:
+            pass
+    return devs
+
+
+def main():
+    devs = inputs()
+    on = True
+    screen(True)
+    last = time.monotonic()
+    pressed = None
+    while True:
+        timeout = max(0.0, last + IDLE - time.monotonic()) if on else None
+        ready, _, _ = select.select(list(devs), [], [], timeout)
+        now = time.monotonic()
+        if not ready:
+            if on:
+                on = False
+                screen(False)
+            continue
+        for fd in ready:
+            try:
+                data = os.read(fd, EVENT.size * 64)
+            except OSError:
+                continue
+            for off in range(0, len(data) - EVENT.size + 1, EVENT.size):
+                _, _, typ, code, value = EVENT.unpack_from(data, off)
+                if typ == EV_KEY and code == KEY_POWER:
+                    if value == 1:
+                        pressed = now
+                    elif value == 0 and pressed is not None:
+                        if now - pressed < LONG:
+                            on = not on
+                            screen(on)
+                        pressed = None
+                        last = now
+                elif on and typ != 0:
+                    last = now
+
+
+if __name__ == "__main__":
+    main()
