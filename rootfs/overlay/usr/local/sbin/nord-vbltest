@@ -1,0 +1,9 @@
+import fcntl, os, struct, time
+fd=os.open("/dev/dri/card0", os.O_RDWR)
+ts=[]
+for i in range(10):
+    b=bytearray(struct.pack("IIQQ",1,1,0,0)); t=time.time()
+    try: fcntl.ioctl(fd,0xc018643a,b,True); r="ok"
+    except OSError as e: r="err%d"%e.errno
+    ts.append("%.0fms%s"%((time.time()-t)*1000,"" if r=="ok" else r))
+print(" ".join(ts))

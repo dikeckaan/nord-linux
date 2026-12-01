@@ -1,0 +1,16 @@
+<!doctype html><html><head><meta name="viewport" content="width=device-width"><style>
+body{background:#111;color:#eee;font:bold 40px sans-serif;margin:0;padding:20px}
+#n{font-size:90px} .bar{height:30px;background:linear-gradient(90deg,#4ef,#84f);margin:8px 0}
+canvas{width:100%}
+</style></head><body><div id="fps">fps: --</div><div id="n">0.00</div>
+<div class="bar" id="b"></div><canvas id="c" width="800" height="500"></canvas>
+<div>100 250 500 750 1000</div>
+<script>
+let t0=performance.now();let fr=0,ft=performance.now();const c=document.getElementById('c').getContext('2d');
+function f(t){const s=(t-t0)/1000;document.getElementById('n').textContent=(50+45*Math.sin(s*2)).toFixed(2)+' Mbps';
+document.getElementById('b').style.width=(50+45*Math.sin(s*3))+'%';
+c.clearRect(0,0,800,500);c.lineWidth=40;c.strokeStyle='#335';c.beginPath();c.arc(400,400,300,Math.PI,2*Math.PI);c.stroke();
+c.strokeStyle='#4ef';c.beginPath();c.arc(400,400,300,Math.PI,Math.PI*(1.5+0.5*Math.sin(s*2)));c.stroke();
+c.fillStyle='#ddd';c.font='bold 44px sans-serif';['0','10','50','100','250','500','750','1000'].forEach((l,i)=>{const a=Math.PI*(1+i/7);c.fillText(l,390+230*Math.cos(a),400+230*Math.sin(a));});
+fr++;if(t-ft>2000){document.getElementById('fps').textContent='fps: '+(fr*1000/(t-ft)).toFixed(1);fr=0;ft=t;}requestAnimationFrame(f);}requestAnimationFrame(f);
+</script></body></html>

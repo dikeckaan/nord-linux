@@ -1,0 +1,9 @@
+#!/bin/sh
+# flipmeasure.sh: page flips/vsync/IRQs per second over 5 s
+T=/sys/kernel/tracing; E=/sys/kernel/debug/dri/0/encoder-0/status
+echo 1 > $T/events/drm/drm_vblank_event_delivered/enable; echo 1 > $T/tracing_on; echo > $T/trace
+a=$(awk '/msm_mdss +0 /{print $2}' /proc/interrupts); v1=$(sed -n 's/.*vsync: *\([0-9]*\).*/\1/p' $E)
+sleep 5
+b=$(awk '/msm_mdss +0 /{print $2}' /proc/interrupts); v2=$(sed -n 's/.*vsync: *\([0-9]*\).*/\1/p' $E)
+echo "irq/s=$(( (b-a)/5 )) vsync/s=$(( (v2-v1)/5 )) flips/s=$(( $(grep -c drm_vblank_event_delivered $T/trace)/5 ))"
+echo 0 > $T/tracing_on; echo 0 > $T/events/drm/drm_vblank_event_delivered/enable

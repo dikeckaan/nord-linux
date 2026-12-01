@@ -1,0 +1,12 @@
+#!/bin/sh
+# ephytest.sh NAME [VAR=VAL...]: open the animation page in Epiphany with the given env, measure flips, screenshot
+N=$1; shift
+U="XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus"
+W=$(ls -t /run/user/1000/ | grep -E "^wayland-[0-9]+$" | head -1)
+pkill -x epiphany; for p in $(pgrep -f "[W]ebKit"); do kill $p; done; sleep 2
+rm -f /home/nord/.local/share/epiphany/session_state.xml*
+S=$(loginctl list-sessions --no-legend | awk '$3=="nord" && $4=="seat0" {print $1}'); loginctl unlock-session $S
+su - nord -c "env $U WAYLAND_DISPLAY=$W $* setsid epiphany file:///usr/local/share/nord/anim.html >/dev/null 2>&1 &"
+for i in $(seq 1 30); do pgrep -f "[W]ebKitWebProcess" >/dev/null && break; sleep 1; done; sleep 10
+echo "$N: $(nord-flipmeasure)"
+su - nord -c "env $U WAYLAND_DISPLAY=$W grim -s 0.4 /tmp/e-$N.png"

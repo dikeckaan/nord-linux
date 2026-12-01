@@ -1,0 +1,94 @@
+From a7d074c6de454108cd33ef5e3bb62034ef54b3e4 Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Tue, 1 Dec 2026 22:14:03 +0000
+Subject: [PATCH] drm/msm/dpu: restore the interrupt enables on runtime resume
+
+The interrupt enable registers lose their contents when MDSS is power
+collapsed, but cache_irq_mask still has the interrupts as enabled, so
+registering a callback again never writes them. On the OnePlus Nord
+(SM7250, DSI command mode) the INTF tear read pointer interrupt, which is
+the vblank of a command mode panel, stayed off after the first screen
+off/on cycle: every DRM vblank wait timed out after ~3 s, WebKit and other
+vblank driven clients dropped to about one frame in three seconds, and the
+interrupt status showed pending read/write pointer events nobody serviced.
+
+Write the cached enables back (and clear stale status) in
+dpu_runtime_resume() once the clocks are on.
+---
+ drivers/gpu/drm/msm/disp/dpu1/dpu_core_irq.h  |  3 ++
+ .../gpu/drm/msm/disp/dpu1/dpu_hw_interrupts.c | 31 +++++++++++++++++++
+ drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c       |  2 ++
+ 3 files changed, 36 insertions(+)
+
+diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_core_irq.h b/drivers/gpu/drm/msm/disp/dpu1/dpu_core_irq.h
+index e7183cf05..5177539d2 100644
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_core_irq.h
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_core_irq.h
+@@ -10,6 +10,9 @@
+ 
+ void dpu_core_irq_preinstall(struct msm_kms *kms);
+ 
++struct dpu_kms;
++void dpu_core_irq_restore(struct dpu_kms *dpu_kms);
++
+ void dpu_core_irq_uninstall(struct msm_kms *kms);
+ 
+ irqreturn_t dpu_core_irq(struct msm_kms *kms);
+diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_interrupts.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_interrupts.c
+index 5b7cd5241..4779e7b75 100644
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_interrupts.c
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_interrupts.c
+@@ -770,6 +770,37 @@ void dpu_debugfs_core_irq_init(struct dpu_kms *dpu_kms,
+  * @kms:		MSM KMS handle
+  * @return:		none
+  */
++/**
++ * dpu_core_irq_restore - write the cached interrupt enables back to the hardware
++ * @dpu_kms: DPU handle
++ *
++ * The enable registers lose their contents when MDSS is power collapsed, but
++ * cache_irq_mask still has the interrupts as enabled, so dpu_core_irq_register_callback()
++ * never writes them again. On a command mode panel that is fatal for vblank: the INTF tear
++ * read pointer interrupt stays off after the first screen off/on cycle and every vblank
++ * wait times out. Called on runtime resume, with the clocks on.
++ */
++void dpu_core_irq_restore(struct dpu_kms *dpu_kms)
++{
++	struct dpu_hw_intr *intr = dpu_kms->hw_intr;
++	unsigned long irq_flags;
++	int i;
++
++	if (!intr)
++		return;
++
++	spin_lock_irqsave(&intr->irq_lock, irq_flags);
++	for (i = 0; i < MDP_INTR_MAX; i++) {
++		if (!test_bit(i, &intr->irq_mask))
++			continue;
++		DPU_REG_WRITE(&intr->hw, intr->intr_set[i].clr_off, 0xffffffff);
++		DPU_REG_WRITE(&intr->hw, intr->intr_set[i].en_off, intr->cache_irq_mask[i]);
++	}
++	/* ensure register writes go through */
++	wmb();
++	spin_unlock_irqrestore(&intr->irq_lock, irq_flags);
++}
++
+ void dpu_core_irq_preinstall(struct msm_kms *kms)
+ {
+ 	struct dpu_kms *dpu_kms = to_dpu_kms(kms);
+diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c
+index 6eb6f65ad..43955d84e 100644
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c
+@@ -1465,6 +1465,8 @@ static int __maybe_unused dpu_runtime_resume(struct device *dev)
+ 
+ 	dpu_vbif_init_memtypes(dpu_kms);
+ 
++	dpu_core_irq_restore(dpu_kms);
++
+ 	drm_for_each_encoder(encoder, ddev)
+ 		dpu_encoder_virt_runtime_resume(encoder);
+ 
+-- 
+2.53.0
+

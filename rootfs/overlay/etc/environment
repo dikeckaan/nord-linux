@@ -1,0 +1,5 @@
+PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin"
+# Phosh: notch description for the OnePlus Nord (gmobile display panel)
+G_RESOURCE_OVERLAYS=/mobi/phosh/gmobile/devices/display-panels=/usr/local/share/gmobile/display-panels
+# GTK4: the GL renderer
+GSK_RENDERER=ngl
