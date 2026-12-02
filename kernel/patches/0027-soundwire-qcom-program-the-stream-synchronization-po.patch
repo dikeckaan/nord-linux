@@ -36,9 +36,7 @@ index 55678a30c..145e0133b 100644
 +/*
 + * Frames between stream synchronization points. The field was left at 0 (an
 + * SSP every frame); the vendor driver programs bus clock * 2 / (rows * cols *
-+ * 4 kHz), 6 for a 9.6 MHz bus and a 50x16 frame, and a data port with a sample
-+ * interval above one frame (the WCD9380 HPH/EAR data port) carried silence on
-+ * SM7250 without it.
++ * 4 kHz), 6 for a 9.6 MHz bus and a 50x16 frame (what Android runs on SM7250).
 + */
 +static u32 qcom_swrm_ssp_period(struct sdw_bus *bus)
 +{
