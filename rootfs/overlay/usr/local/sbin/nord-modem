@@ -30,6 +30,9 @@ done
 [ -n "$A" ] && [ "$(cat $A/state)" != running ] && echo start > $A/state
 [ -n "$wifi_was_up" ] && nmcli radio wifi on 2>/dev/null
 /usr/local/sbin/nord-sim
+# After a modem restart ModemManager keeps the state it saw while the modem was down
+# ("sim-missing"): make it probe the modem again. Only if it is already running.
+[ "${try:-1}" -gt 1 ] && systemctl try-restart ModemManager
 if [ ! -e /etc/nord/dualsim ]; then
 	p=$(qmicli -d qrtr://0 --uim-get-card-status 2>/dev/null | sed -n "s/.*Primary GW:   slot '\([0-9]\)'.*/\1/p")
 	for s in 1 2; do [ -n "$p" ] && [ "$s" != "$p" ] && qmicli -d qrtr://0 --uim-sim-power-off=$s >/dev/null 2>&1; done
