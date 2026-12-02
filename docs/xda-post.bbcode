@@ -14,7 +14,7 @@ This is not a ready-to-flash ROM. There is no installable image yet: you build t
 [*]Display (AMS644VK04 with DSC) at 60 fps, brightness, power key, touch
 [*]GPU acceleration (Adreno 620, Mesa freedreno), Phosh/phoc
 [*]Wi-Fi (WCN3990) and Bluetooth (WCN3991)
-[*]Modem: SIM, LTE / 5G NSA registration, mobile data, calls (ModemManager); you hear the caller on the loudspeaker
+[*]Modem: SIM, LTE / 5G NSA registration, mobile data, calls with audio on the loudspeaker and the microphone (hands-free)
 [*]GPS (modem GNSS)
 [*]Sensors: accelerometer, light, proximity, compass (Qualcomm Sensor Core via hexagonrpcd + libssc), auto-rotate
 [*]NFC tag detection (PN553)
@@ -27,7 +27,7 @@ This is not a ready-to-flash ROM. There is no installable image yet: you build t
 
 [SIZE=5][B]What does not work (yet)[/B][/SIZE]
 [LIST]
-[*]Earpiece; the microphone does not reach calls yet
+[*]Earpiece
 [*]Cameras (camera PMIC does not come up; no mainline sensor drivers for IMX586/IMX616)
 [*]Fingerprint (only reachable from a TrustZone app: not possible on mainline)
 [*]Suspend (disabled for now: GPU hang)
