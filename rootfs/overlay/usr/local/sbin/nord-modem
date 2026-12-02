@@ -27,12 +27,12 @@ for try in $(seq 1 12); do
 	# and does not recover, and the bus locks up when the modem comes back (seen 2026-12-02 over
 	# netconsole). Take Wi-Fi down first if it is there.
 	if ip link show wlan0 2>/dev/null | grep -q "state UP"; then
-		wifi_was_up=1; nmcli radio wifi off 2>/dev/null; ip link set wlan0 down 2>/dev/null; sleep 2
+		wifi_was_up=1; nmcli device set wlan0 managed no 2>/dev/null; ip link set wlan0 down 2>/dev/null; sleep 2
 	fi
 	echo stop > $M/state; sleep 1
 done
 [ -n "$A" ] && [ "$(cat $A/state)" != running ] && echo start > $A/state
-[ -n "$wifi_was_up" ] && nmcli radio wifi on 2>/dev/null
+[ -n "$wifi_was_up" ] && nmcli device set wlan0 managed yes 2>/dev/null
 /usr/local/sbin/nord-sim
 # After a modem restart ModemManager keeps the state it saw while the modem was down
 # ("sim-missing"): make it probe the modem again. Only if it is already running.
