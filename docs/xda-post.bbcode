@@ -1,0 +1,54 @@
+[CENTER][SIZE=6][B]nord-linux: mainline Linux + Ubuntu (Phosh) on the OnePlus Nord (avicii)[/B][/SIZE]
+[I]Experimental · for developers · Android stays on slot B[/I][/CENTER]
+
+[SIZE=5][B]What is this?[/B][/SIZE]
+A port of the [B]mainline Linux kernel (7.3)[/B] with [B]Ubuntu 26.04 and the Phosh mobile shell[/B] to the OnePlus Nord (SM7250, Snapdragon 765G). Linux boots from slot A, Android stays untouched on slot B, and you switch with fastboot. No downstream Android kernel, no libhybris: plain upstream drivers plus our patches.
+
+Source, patches and docs: [URL]https://github.com/dikeckaan/nord-linux[/URL]
+
+[COLOR=red][B]Warning[/B][/COLOR]
+This is not a ready-to-flash ROM. There is no installable image yet: you build the kernel yourself and set up the Ubuntu root filesystem. Installing involves [B]shrinking Android's userdata partition[/B] and erasing [B]dtbo_a[/B]. Make a full backup and know how to use the MSM download tool. You do this at your own risk.
+
+[SIZE=5][B]What works[/B][/SIZE]
+[LIST]
+[*]Display (AMS644VK04 with DSC) at 60 fps, brightness, power key, touch
+[*]GPU acceleration (Adreno 620, Mesa freedreno), Phosh/phoc
+[*]Wi-Fi (WCN3990) and Bluetooth (WCN3991)
+[*]Modem: SIM, LTE / 5G NSA registration, mobile data, incoming calls ring (ModemManager)
+[*]GPS (modem GNSS)
+[*]Sensors: accelerometer, light, proximity, compass (Qualcomm Sensor Core via hexagonrpcd + libssc), auto-rotate
+[*]NFC tag detection (PN553)
+[*]Speaker, vibration, alert slider, volume keys
+[*]Battery gauge and charging
+[*]Docker
+[*]A rescue system in recovery_a with SSH over USB
+[/LIST]
+
+[SIZE=5][B]What does not work (yet)[/B][/SIZE]
+[LIST]
+[*]Earpiece, microphones and call audio
+[*]Cameras (camera PMIC does not come up; no mainline sensor drivers for IMX586/IMX616)
+[*]Fingerprint (only reachable from a TrustZone app: not possible on mainline)
+[*]Suspend (disabled for now: GPU hang)
+[*]A modem firmware crash hangs the phone (watchdog reboots it)
+[*]Hardware video decoding
+[*]KVM (Qualcomm's hypervisor keeps EL2)
+[/LIST]
+
+[SIZE=5][B]Highlights of the bring-up[/B][/SIZE]
+[LIST]
+[*]Display: the panel needs the PPS resent as a standard packet plus a display off/on cycle after init (found by logging the downstream kernel's DSI commands).
+[*]60 fps: the DPU lost its interrupt enables across runtime power collapse; restoring them fixed vblank.
+[*]Sensors: OnePlus' Sensor Core firmware only probes the sensors the kernel lists in SMEM item 130; a port of that table-filling driver brought all of them up.
+[*]Bluetooth: the Nord's NVM leaves in-band sleep off, and the controller never wakes from it under mainline; a qcom,no-inband-sleep option fixes it.
+[*]Power: interconnect sync_state never ran (video codec and camera never probe), pinning DDR at maximum; forcing it cut idle draw from ~220 mA to ~60 mA.
+[/LIST]
+
+[SIZE=5][B]Credits[/B][/SIZE]
+[LIST]
+[*]lazybrar/avicii-mainline: the mainline device tree this builds on
+[*]Linux kernel and linux-msm developers, postmarketOS, Mobian, Phosh, ModemManager, hexagonrpcd and libssc
+[*]sreeshankark: downstream kernel source used as a hardware reference
+[/LIST]
+
+Bug reports and patches welcome on GitHub. An Ubuntu Touch (Lomiri) variant is planned as a separate project.

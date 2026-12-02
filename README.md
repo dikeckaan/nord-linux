@@ -77,6 +77,19 @@ Not in git: partition backups, firmware pulled from the phone, build output.
 
 ## Building
 
+Two firmware sets live only inside Android's `vendor` partition (the IPA and GPU zap shaders);
+pull them from your own phone once, from Android with adb, before building the boot image:
+
+```sh
+mkdir -p firmware/vendor
+for f in $(adb shell 'ls /vendor/firmware/ipa_fws.* /vendor/firmware/a620_zap.*'); do
+	adb pull "$f" firmware/vendor/
+done
+```
+
+Everything else (modem, Wi-Fi board data, Bluetooth, DSP and sensor files) is used straight from
+the phone's partitions at runtime; the Adreno microcode comes from linux-firmware.
+
 ```sh
 docker build -t nord-kbuild kernel
 kernel/build.sh && kernel/mkboot.sh
