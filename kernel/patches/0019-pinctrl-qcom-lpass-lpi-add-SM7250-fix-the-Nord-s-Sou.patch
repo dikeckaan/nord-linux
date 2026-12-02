@@ -1,0 +1,156 @@
+From e826941b49c1dff0cefdb183ea1543295eaebd27 Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Wed, 2 Dec 2026 16:59:22 +0000
+Subject: [PATCH] pinctrl: qcom: lpass-lpi: add SM7250, fix the Nord's
+ SoundWire data pins
+
+SM7250 (lito) uses the SM8250 LPI block, but downstream lito-lpi.dtsi
+muxes the SoundWire data pins differently: gpio5 is RX data 1 on
+function 1 (on SM8250 function 1 is TX data and RX data is function 2),
+and the third TX data line is gpio14 (function 1), a pin SM8250 does not
+have.
+
+With the SM8250 table gpio5 was set to function 2, so the second RX data
+lane was never driven: every playback through the WCD9380 HPH/EAR path
+tripped the codec's HPHL PDM watchdog and the SoundWire master reported a
+bus clash, and the earpiece only clicked. Add an SM7250 variant and use
+it on avicii, with gpio14 in the TX SoundWire state.
+---
+ .../boot/dts/qcom/sm7250-oneplus-avicii.dts   |  6 +-
+ .../pinctrl/qcom/pinctrl-sm8250-lpass-lpi.c   | 84 +++++++++++++++++++
+ 2 files changed, 87 insertions(+), 3 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts b/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
+index f5230944c..f509797dc 100644
+--- a/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
++++ b/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
+@@ -1177,12 +1177,12 @@ wcd_tx: codec@0,3 {
+ 	};
+ 
+ 	lpass_tlmm: pinctrl@33c0000 {
+-		compatible = "qcom,sm8250-lpass-lpi-pinctrl";
++		compatible = "qcom,sm7250-lpass-lpi-pinctrl";
+ 		reg = <0 0x033c0000 0 0x20000>,
+ 		      <0 0x03550000 0 0x10000>;
+ 		gpio-controller;
+ 		#gpio-cells = <2>;
+-		gpio-ranges = <&lpass_tlmm 0 0 14>;
++		gpio-ranges = <&lpass_tlmm 0 0 15>;
+ 		clocks = <&q6afecc LPASS_HW_MACRO_VOTE LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
+ 			 <&q6afecc LPASS_HW_DCODEC_VOTE LPASS_CLK_ATTRIBUTE_COUPLE_NO>;
+ 		clock-names = "core", "audio";
+@@ -1248,7 +1248,7 @@ clk-pins {
+ 			};
+ 
+ 			data-pins {
+-				pins = "gpio1", "gpio2";
++				pins = "gpio1", "gpio2", "gpio14";
+ 				function = "swr_tx_data";
+ 				drive-strength = <2>;
+ 				slew-rate = <1>;
+diff --git a/drivers/pinctrl/qcom/pinctrl-sm8250-lpass-lpi.c b/drivers/pinctrl/qcom/pinctrl-sm8250-lpass-lpi.c
+index 454de788b..51d9cbdad 100644
+--- a/drivers/pinctrl/qcom/pinctrl-sm8250-lpass-lpi.c
++++ b/drivers/pinctrl/qcom/pinctrl-sm8250-lpass-lpi.c
+@@ -94,6 +94,49 @@ static const struct lpi_pingroup sm8250_groups[] = {
+ 	LPI_PINGROUP(13, LPI_NO_SLEW, dmic3_data, i2s2_data, _, _),
+ };
+ 
++/*
++ * SM7250 (lito) has the same LPI block plus gpio14, but its pad muxes differ
++ * from SM8250 on the SoundWire data pins (downstream lito-lpi.dtsi): gpio5 is
++ * RX data 1 on function 1, and TX data 3 is gpio14 (function 1), not gpio5.
++ */
++static const struct pinctrl_pin_desc sm7250_lpi_pins[] = {
++	PINCTRL_PIN(0, "gpio0"),
++	PINCTRL_PIN(1, "gpio1"),
++	PINCTRL_PIN(2, "gpio2"),
++	PINCTRL_PIN(3, "gpio3"),
++	PINCTRL_PIN(4, "gpio4"),
++	PINCTRL_PIN(5, "gpio5"),
++	PINCTRL_PIN(6, "gpio6"),
++	PINCTRL_PIN(7, "gpio7"),
++	PINCTRL_PIN(8, "gpio8"),
++	PINCTRL_PIN(9, "gpio9"),
++	PINCTRL_PIN(10, "gpio10"),
++	PINCTRL_PIN(11, "gpio11"),
++	PINCTRL_PIN(12, "gpio12"),
++	PINCTRL_PIN(13, "gpio13"),
++	PINCTRL_PIN(14, "gpio14"),
++};
++
++static const char * const sm7250_swr_tx_data_groups[] = { "gpio1", "gpio2", "gpio14" };
++
++static const struct lpi_pingroup sm7250_groups[] = {
++	LPI_PINGROUP(0, 0, swr_tx_clk, qua_mi2s_sclk, _, _),
++	LPI_PINGROUP(1, 2, swr_tx_data, qua_mi2s_ws, _, _),
++	LPI_PINGROUP(2, 4, swr_tx_data, qua_mi2s_data, _, _),
++	LPI_PINGROUP(3, 8, swr_rx_clk, qua_mi2s_data, _, _),
++	LPI_PINGROUP(4, 10, swr_rx_data, qua_mi2s_data, _, _),
++	LPI_PINGROUP(5, 12, swr_rx_data, _, _, _),
++	LPI_PINGROUP(6, LPI_NO_SLEW, dmic1_clk, i2s1_clk, _,  _),
++	LPI_PINGROUP(7, LPI_NO_SLEW, dmic1_data, i2s1_ws, _, _),
++	LPI_PINGROUP(8, LPI_NO_SLEW, dmic2_clk, i2s1_data, _, _),
++	LPI_PINGROUP(9, LPI_NO_SLEW, dmic2_data, i2s1_data, _, _),
++	LPI_PINGROUP(10, 16, i2s2_clk, wsa_swr_clk, _, _),
++	LPI_PINGROUP(11, 18, i2s2_ws, wsa_swr_data, _, _),
++	LPI_PINGROUP(12, LPI_NO_SLEW, dmic3_clk, i2s2_data, _, _),
++	LPI_PINGROUP(13, LPI_NO_SLEW, dmic3_data, i2s2_data, _, _),
++	LPI_PINGROUP(14, LPI_NO_SLEW, swr_tx_data, _, _, _),
++};
++
+ static const struct lpi_function sm8250_functions[] = {
+ 	LPI_FUNCTION(dmic1_clk),
+ 	LPI_FUNCTION(dmic1_data),
+@@ -127,7 +170,48 @@ static const struct lpi_pinctrl_variant_data sm8250_lpi_data = {
+ 	.nfunctions = ARRAY_SIZE(sm8250_functions),
+ };
+ 
++static const struct lpi_function sm7250_functions[] = {
++	LPI_FUNCTION(dmic1_clk),
++	LPI_FUNCTION(dmic1_data),
++	LPI_FUNCTION(dmic2_clk),
++	LPI_FUNCTION(dmic2_data),
++	LPI_FUNCTION(dmic3_clk),
++	LPI_FUNCTION(dmic3_data),
++	LPI_FUNCTION(i2s1_clk),
++	LPI_FUNCTION(i2s1_data),
++	LPI_FUNCTION(i2s1_ws),
++	LPI_FUNCTION(i2s2_clk),
++	LPI_FUNCTION(i2s2_data),
++	LPI_FUNCTION(i2s2_ws),
++	LPI_FUNCTION(qua_mi2s_data),
++	LPI_FUNCTION(qua_mi2s_sclk),
++	LPI_FUNCTION(qua_mi2s_ws),
++	LPI_FUNCTION(swr_rx_clk),
++	LPI_FUNCTION(swr_rx_data),
++	LPI_FUNCTION(swr_tx_clk),
++	[LPI_MUX_swr_tx_data] = {
++		.name = "swr_tx_data",
++		.groups = sm7250_swr_tx_data_groups,
++		.ngroups = ARRAY_SIZE(sm7250_swr_tx_data_groups),
++	},
++	LPI_FUNCTION(wsa_swr_clk),
++	LPI_FUNCTION(wsa_swr_data),
++};
++
++static const struct lpi_pinctrl_variant_data sm7250_lpi_data = {
++	.pins = sm7250_lpi_pins,
++	.npins = ARRAY_SIZE(sm7250_lpi_pins),
++	.groups = sm7250_groups,
++	.ngroups = ARRAY_SIZE(sm7250_groups),
++	.functions = sm7250_functions,
++	.nfunctions = ARRAY_SIZE(sm7250_functions),
++};
++
+ static const struct of_device_id lpi_pinctrl_of_match[] = {
++	{
++		.compatible = "qcom,sm7250-lpass-lpi-pinctrl",
++		.data = &sm7250_lpi_data,
++	},
+ 	{
+ 		.compatible = "qcom,sm8250-lpass-lpi-pinctrl",
+ 		.data = &sm8250_lpi_data,
+-- 
+2.53.0
+

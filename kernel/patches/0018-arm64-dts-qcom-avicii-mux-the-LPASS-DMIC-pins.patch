@@ -1,0 +1,68 @@
+From d5588a5107400ba8e01b7cc6a0ea4a12d909525e Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Wed, 2 Dec 2026 16:20:10 +0000
+Subject: [PATCH] arm64: dts: qcom: avicii: mux the LPASS DMIC pins
+
+Android uses the digital mic on DMIC1 (LPI gpio6/7) as the handset mic
+(mixer_paths: handset-mic -> TX DMIC MUX2 = DMIC1) and DMIC3 for the
+second mic. Mux both DMIC pairs for the TX macro, as downstream lito-lpi does.
+---
+ .../boot/dts/qcom/sm7250-oneplus-avicii.dts   | 35 ++++++++++++++++++-
+ 1 file changed, 34 insertions(+), 1 deletion(-)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts b/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
+index 190798b44..f5230944c 100644
+--- a/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
++++ b/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
+@@ -1134,7 +1134,7 @@ txmacro: txmacro@3220000 {
+ 		compatible = "qcom,sm8250-lpass-tx-macro";
+ 		reg = <0 0x03220000 0 0x1000>;
+ 		pinctrl-names = "default";
+-		pinctrl-0 = <&tx_swr_active>;
++		pinctrl-0 = <&tx_swr_active>, <&dmic01_active>, <&dmic23_active>;
+ 		clocks = <&q6afecc LPASS_CLK_ID_TX_CORE_MCLK LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
+ 			 <&q6afecc LPASS_CLK_ID_TX_CORE_NPL_MCLK LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
+ 			 <&q6afecc LPASS_HW_MACRO_VOTE LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
+@@ -1205,6 +1205,39 @@ data-pins {
+ 			};
+ 		};
+ 
++		/* downstream lito-lpi: cdc_dmic01 (handset mic) and cdc_dmic23 */
++		dmic01_active: dmic01-active-state {
++			clk-pins {
++				pins = "gpio6";
++				function = "dmic1_clk";
++				drive-strength = <8>;
++				output-high;
++			};
++
++			data-pins {
++				pins = "gpio7";
++				function = "dmic1_data";
++				drive-strength = <8>;
++				input-enable;
++			};
++		};
++
++		dmic23_active: dmic23-active-state {
++			clk-pins {
++				pins = "gpio8";
++				function = "dmic2_clk";
++				drive-strength = <8>;
++				output-high;
++			};
++
++			data-pins {
++				pins = "gpio9";
++				function = "dmic2_data";
++				drive-strength = <8>;
++				input-enable;
++			};
++		};
++
+ 		tx_swr_active: tx-swr-active-state {
+ 			clk-pins {
+ 				pins = "gpio0";
+-- 
+2.53.0
+
