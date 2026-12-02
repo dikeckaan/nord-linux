@@ -15,7 +15,7 @@ Mainline Linux (7.3) and Ubuntu 26.04 with the Phosh mobile shell on the **OnePl
 | Display (AMS644VK04, DSI command mode + DSC), 60 fps, brightness, power key on/off | works |
 | Touch (Goodix GT9886) | works |
 | GPU (Adreno 620, Mesa freedreno), Phosh/phoc with GPU rendering | works |
-| Wi-Fi (WCN3990, ath10k_snoc) | works; latency spikes of up to ~100 ms when idle (not solved) |
+| Wi-Fi (WCN3990, ath10k_snoc) | works; after an idle second the first frame waits for the next beacon (about 103 ms, both directions) and downloads reach a third of another client on the same AP. Android (qcacld, same firmware and AP) does not show it. Ruled out on Linux: power save, the firmware's idle_ps and QPower, U-APSD, background scans, CPU load |
 | Bluetooth (WCN3991) | works (in-band sleep off, see patch 0012) |
 | Modem: SIM, LTE/5G NSA registration, ModemManager over QRTR | works |
 | Mobile data (IPA v4.7, rmnet) | works |
