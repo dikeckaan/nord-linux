@@ -14,6 +14,8 @@ start)
 	A 'VA_DEC0 Volume' 100
 	A 'VA_DEC1 Volume' 100
 	A 'VoiceMMode1 Capture Mixer VA_CODEC_DMA_TX_0' 1
+	# no echo canceller / noise suppressor: those want Android's ACDB calibration
+	A 'VoiceMMode1 TX Topology' ${NORD_VOICE_TX_TOPO:-69488}
 	A 'PRI_MI2S_RX Voice Mixer VoiceMMode1' 1
 	A 'Speaker Playback Volume' 6
 	/usr/local/sbin/nord-voicecall-hold hw:$C,4 >/run/nord-voicecall.log 2>&1 &
