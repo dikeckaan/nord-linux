@@ -1,0 +1,12 @@
+[Unit]
+Description=Nord: route modem call audio through the DSP (speaker and mic)
+After=ModemManager.service sound.target
+Wants=ModemManager.service
+
+[Service]
+ExecStart=/usr/local/sbin/nord-callaudio
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

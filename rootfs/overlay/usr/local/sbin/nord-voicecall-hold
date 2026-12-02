@@ -1,0 +1,32 @@
+#!/usr/bin/python3
+# nord-voicecall-hold DEVICE: open the VoiceMMode1 PCM in both directions, start it and keep it
+# open until killed. The voice PCM is hostless (the DSP moves the audio between the modem and the
+# AFE ports): like q6voiced, open capture then playback and only prepare them; preparing starts the
+# DSP voice path, and no samples are ever read or written.
+import ctypes, signal, sys, time
+
+dev = (sys.argv[1] if len(sys.argv) > 1 else "hw:0,4").encode()
+lib = ctypes.CDLL("libasound.so.2")
+FMT_S16_LE, ACCESS_RW_INTERLEAVED = 2, 3
+pcms = []
+for stream in (1, 0):  # capture (tx), then playback (rx)
+    p = ctypes.c_void_p()
+    r = lib.snd_pcm_open(ctypes.byref(p), dev, stream, 0)
+    if r < 0:
+        sys.exit(f"open {stream}: {r}")
+    r = lib.snd_pcm_set_params(p, FMT_S16_LE, ACCESS_RW_INTERLEAVED, 1, 8000, 0, 500000)
+    if r < 0:
+        sys.exit(f"set_params {stream}: {r}")
+    r = lib.snd_pcm_prepare(p)
+    if r < 0:
+        sys.exit(f"prepare {stream}: {r}")
+    pcms.append(p)
+print("voice path running", flush=True)
+signal.signal(signal.SIGTERM, lambda *a: sys.exit(0))
+try:
+    while True:
+        time.sleep(3600)
+finally:
+    for p in pcms:
+        lib.snd_pcm_drop(p)
+        lib.snd_pcm_close(p)

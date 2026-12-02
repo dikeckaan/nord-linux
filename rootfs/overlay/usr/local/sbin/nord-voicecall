@@ -1,0 +1,25 @@
+#!/bin/sh
+# nord-voicecall start|stop: route a modem voice call through the QDSP6 voice services
+# (q6voice, VoiceMMode1). Speaker (primary MI2S, TFA9874) and the digital mic (VA macro).
+# Opening the VoiceMMode1 PCMs starts the DSP voice session; closing them stops it.
+C=0
+A() { amixer -c$C -q cset "name=$1" "$2"; }
+case "$1" in
+start)
+	A 'VA DMIC MUX0' DMIC1
+	A 'VA_AIF1_CAP Mixer DEC0' 1
+	A 'VA_DEC0 Volume' 100
+	A 'VoiceMMode1 Capture Mixer VA_CODEC_DMA_TX_0' 1
+	A 'PRI_MI2S_RX Voice Mixer VoiceMMode1' 1
+	A 'Speaker Playback Volume' 6
+	/usr/local/sbin/nord-voicecall-hold hw:$C,4 >/run/nord-voicecall.log 2>&1 &
+	echo $! > /run/nord-voicecall.pids
+	;;
+stop)
+	[ -f /run/nord-voicecall.pids ] && kill $(cat /run/nord-voicecall.pids) 2>/dev/null
+	rm -f /run/nord-voicecall.pids
+	A 'PRI_MI2S_RX Voice Mixer VoiceMMode1' 0
+	A 'VoiceMMode1 Capture Mixer VA_CODEC_DMA_TX_0' 0
+	;;
+*) echo "usage: $0 start|stop" >&2; exit 2 ;;
+esac
