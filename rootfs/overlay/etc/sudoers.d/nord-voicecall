@@ -1,0 +1,2 @@
+# The call screen's speaker button (nord-callaudio-dbus, session user) switches the call output.
+ALL ALL=(root) NOPASSWD: /usr/local/sbin/nord-voicecall route earpiece, /usr/local/sbin/nord-voicecall route speaker

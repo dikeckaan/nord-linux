@@ -33,6 +33,21 @@ set_route() {
 	esac
 	echo "$1" 2>/dev/null > /run/nord-call-route || true
 }
+hold_start() {
+	# its own session: it outlives the caller (sudo from the call screen's D-Bus service)
+	setsid /usr/local/sbin/nord-voicecall-hold hw:$C,4 </dev/null >/run/nord-voicecall.log 2>&1 &
+	echo $! > /run/nord-voicecall.pids
+}
+# q6voice reads the output port only when the DSP voice session is created: moving the mixer during
+# a call connects the new back end but the voice stays on the old port. So a route change during a
+# call closes the PCMs (the DSP session stops; the call itself goes on) and opens them again.
+hold_stop() {
+	[ -f /run/nord-voicecall.pids ] || return 1
+	pid=$(cat /run/nord-voicecall.pids); rm -f /run/nord-voicecall.pids
+	kill $pid 2>/dev/null || return 1
+	i=0; while [ $i -lt 30 ] && kill -0 $pid 2>/dev/null; do sleep 0.1; i=$((i+1)); done
+	return 0
+}
 case "$1" in
 start)
 	# one mic, one decimator: the VA back end runs mono (patch 0025)
@@ -44,15 +59,15 @@ start)
 	# no echo canceller / noise suppressor: those want Android's ACDB calibration
 	A 'VoiceMMode1 TX Topology' ${NORD_VOICE_TX_TOPO:-69488}
 	set_route "$(default_route)"
-	/usr/local/sbin/nord-voicecall-hold hw:$C,4 >/run/nord-voicecall.log 2>&1 &
-	echo $! > /run/nord-voicecall.pids
+	hold_start
 	;;
 route)
-	set_route "$2"
+	[ "$(cat /run/nord-call-route 2>/dev/null)" = "$2" ] && exit 0
+	if hold_stop; then set_route "$2"; hold_start; else set_route "$2"; fi
 	;;
 stop)
-	[ -f /run/nord-voicecall.pids ] && kill $(cat /run/nord-voicecall.pids) 2>/dev/null
-	rm -f /run/nord-voicecall.pids /run/nord-call-route
+	hold_stop
+	rm -f /run/nord-call-route
 	A 'PRI_MI2S_RX Voice Mixer VoiceMMode1' 0
 	A 'RX_CODEC_DMA_RX_0 Voice Mixer VoiceMMode1' 0
 	A 'VoiceMMode1 Capture Mixer VA_CODEC_DMA_TX_0' 0

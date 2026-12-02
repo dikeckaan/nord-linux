@@ -3,7 +3,8 @@
 # The call screen (gnome-calls) asks this interface to switch the speaker and to mute the mic.
 # callaudiod does that by switching PipeWire ports, but PipeWire puts the Nord's earpiece and
 # speaker (same PCM) into separate profiles, so it found "no usable sink". The call audio here is
-# routed in the ADSP (q6voice): switch it with nord-voicecall and the mic gain directly.
+# routed in the ADSP (q6voice): switch it with nord-voicecall (as root, /etc/sudoers.d/nord-voicecall)
+# and the mic gain directly.
 import subprocess
 from gi.repository import Gio, GLib
 
@@ -34,12 +35,12 @@ def call(conn_, sender, path, iface, method, params, inv):
             inv.return_dbus_error('org.freedesktop.DBus.Error.InvalidArgs', 'mode must be 0 or 1')
             return
         if arg == 1:
-            ok = run('/usr/local/sbin/nord-voicecall', 'route', 'earpiece')
+            ok = run('sudo', '-n', '/usr/local/sbin/nord-voicecall', 'route', 'earpiece')
             notify(AudioMode=1, SpeakerState=0)
         else:
             notify(AudioMode=0, SpeakerState=0)
     elif method == 'EnableSpeaker':
-        ok = run('/usr/local/sbin/nord-voicecall', 'route', 'speaker' if arg else 'earpiece')
+        ok = run('sudo', '-n', '/usr/local/sbin/nord-voicecall', 'route', 'speaker' if arg else 'earpiece')
         if ok:
             notify(SpeakerState=1 if arg else 0)
     elif method == 'MuteMic':
