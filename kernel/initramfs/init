@@ -54,6 +54,13 @@ if ! grep -qw nord.rescue /proc/cmdline; then
 		[ -n "$rootdev" ] || { sleep 1; i=$((i+1)); }
 	done
 	mkdir -p /newroot
+	# After a crash or forced reset, repair what e2fsck can fix safely (-p) before mounting; it
+	# returns at once on a clean filesystem. Exit codes 4 and up mean it needs a manual run.
+	if [ -n "$rootdev" ] && command -v e2fsck >/dev/null; then
+		e2fsck -p "$rootdev" >/tmp/e2fsck.log 2>&1; rc=$?
+		log "e2fsck -p $rootdev: exit $rc"
+		[ $rc -ge 4 ] && log "e2fsck needs a manual run: $(tail -2 /tmp/e2fsck.log | tr '\n' ' ')"
+	fi
 	if [ -n "$rootdev" ] && mount -t ext4 -o noatime "$rootdev" /newroot && [ -x /newroot/lib/systemd/systemd ]; then
 		log "switching to the system on $rootdev"
 		killall watchdog 2>/dev/null   # systemd feeds it from here (RuntimeWatchdogSec)
