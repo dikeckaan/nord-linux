@@ -1,0 +1,70 @@
+From b86e95f79acc18c0eb42368231ee7d3871352538 Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Wed, 2 Dec 2026 20:36:52 +0000
+Subject: [PATCH] soundwire: qcom: program the stream synchronization point
+ period
+
+The frame control register's SSP period field was never written, so it
+stayed 0 (a stream synchronization point every frame). The vendor
+driver sets it to bus clock * 2 / (rows * cols * 4 kHz): on a OnePlus
+Nord (SM7250) Android runs the RX bus with 6 (field value 5) while
+mainline left 0. Program the same period so the bus timing matches the
+vendor setup (it did not on its own bring the silent WCD9380 earpiece
+path back).
+---
+ drivers/soundwire/qcom.c | 25 +++++++++++++++++++++++++
+ 1 file changed, 25 insertions(+)
+
+diff --git a/drivers/soundwire/qcom.c b/drivers/soundwire/qcom.c
+index 55678a30c..145e0133b 100644
+--- a/drivers/soundwire/qcom.c
++++ b/drivers/soundwire/qcom.c
+@@ -93,6 +93,9 @@
+ #define SWRM_MCP_FRAME_CTRL_BANK_ADDR(m)		(0x101C + 0x40 * (m))
+ #define SWRM_MCP_FRAME_CTRL_BANK_COL_CTRL_BMSK			GENMASK(2, 0)
+ #define SWRM_MCP_FRAME_CTRL_BANK_ROW_CTRL_BMSK			GENMASK(7, 3)
++#define SWRM_MCP_FRAME_CTRL_BANK_SSP_PERIOD_BMSK		GENMASK(23, 16)
++/* stream synchronization points at 4 kHz, like the vendor driver (SWRM_FRAME_SYNC_SEL) */
++#define SWRM_FRAME_SYNC_RATE					4000
+ #define SWRM_MCP_BUS_CTRL					0x1044
+ #define SWRM_MCP_BUS_CLK_START					BIT(1)
+ #define SWRM_MCP_CFG_ADDR					0x1048
+@@ -1014,6 +1017,26 @@ static enum sdw_command_response qcom_swrm_xfer_msg(struct sdw_bus *bus,
+ 	return SDW_CMD_OK;
+ }
+ 
++/*
++ * Frames between stream synchronization points. The field was left at 0 (an
++ * SSP every frame); the vendor driver programs bus clock * 2 / (rows * cols *
++ * 4 kHz), 6 for a 9.6 MHz bus and a 50x16 frame, and a data port with a sample
++ * interval above one frame (the WCD9380 HPH/EAR data port) carried silence on
++ * SM7250 without it.
++ */
++static u32 qcom_swrm_ssp_period(struct sdw_bus *bus)
++{
++	u32 frames = bus->params.row * bus->params.col * SWRM_FRAME_SYNC_RATE;
++	u32 ssp;
++
++	if (!frames)
++		return 1;
++
++	ssp = bus->params.curr_dr_freq / frames;
++
++	return clamp(ssp, 1U, 256U);
++}
++
+ static int qcom_swrm_pre_bank_switch(struct sdw_bus *bus)
+ {
+ 	u32 reg = SWRM_MCP_FRAME_CTRL_BANK_ADDR(bus->params.next_bank);
+@@ -1024,6 +1047,8 @@ static int qcom_swrm_pre_bank_switch(struct sdw_bus *bus)
+ 
+ 	u32p_replace_bits(&val, ctrl->cols_index, SWRM_MCP_FRAME_CTRL_BANK_COL_CTRL_BMSK);
+ 	u32p_replace_bits(&val, ctrl->rows_index, SWRM_MCP_FRAME_CTRL_BANK_ROW_CTRL_BMSK);
++	u32p_replace_bits(&val, qcom_swrm_ssp_period(bus) - 1,
++			  SWRM_MCP_FRAME_CTRL_BANK_SSP_PERIOD_BMSK);
+ 
+ 	return ctrl->reg_write(ctrl, reg, val);
+ }
+-- 
+2.53.0
+
