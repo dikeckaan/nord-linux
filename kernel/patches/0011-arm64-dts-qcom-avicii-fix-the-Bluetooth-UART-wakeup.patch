@@ -1,0 +1,49 @@
+From 394f96ef50d57b5a10ba19a3caaec21273b2e2f9 Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Wed, 2 Dec 2026 06:56:59 +0000
+Subject: [PATCH] arm64: dts: qcom: sm7250-oneplus-avicii: fix the Bluetooth
+ UART wakeup
+
+The UART RX line idles high, so the level-high wakeup interrupt on it
+was always pending. Use a falling-edge wakeup and leave RTS and TX
+without pulls, like the sc7180 boards that use the same WCN3991.
+---
+ arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts | 11 +++++++++--
+ 1 file changed, 9 insertions(+), 2 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts b/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
+index 8347e8a1c..6d76f5ea9 100644
+--- a/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
++++ b/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
+@@ -1007,19 +1007,26 @@ rts-pins {
+ 			pins = "gpio39";
+ 			function = "qup05";
+ 			drive-strength = <2>;
+-			bias-pull-down;
++			bias-disable;
+ 		};
+ 
+ 		tx-pins {
+ 			pins = "gpio40";
+ 			function = "qup05";
+ 			drive-strength = <2>;
+-			bias-pull-up;
++			bias-disable;
+ 		};
+ 	};
+ };
+ 
+ &uart5 {
++	/*
++	 * RX idles high: a level-high wakeup interrupt on it is always
++	 * pending. Wake on the falling edge of the start bit, as sc7180
++	 * boards with the same WCN3991 do.
++	 */
++	interrupts-extended = <&intc GIC_SPI 606 IRQ_TYPE_LEVEL_HIGH>,
++			      <&tlmm 41 IRQ_TYPE_EDGE_FALLING>;
+ 	pinctrl-0 = <&bt_uart_cts_rx>, <&bt_uart_rts_tx>;
+ 	pinctrl-1 = <&bt_uart_cts_rx>, <&bt_uart_rts_tx>;
+ 	status = "okay";
+-- 
+2.53.0
+

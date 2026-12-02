@@ -1,0 +1,13 @@
+[Unit]
+Description=Bring up the OnePlus Nord Bluetooth controller (WCN3991)
+After=bluetooth.service nord-modem.service
+Wants=bluetooth.service
+
+[Service]
+Type=oneshot
+TimeoutStartSec=180
+ExecStart=/usr/local/sbin/nord-bluetooth
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
