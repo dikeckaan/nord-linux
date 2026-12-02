@@ -1,0 +1,56 @@
+From 4742f3728b04b29e71f51acd70067129dd6d78d8 Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Wed, 2 Dec 2026 12:10:53 +0000
+Subject: [PATCH] wifi: ath10k: make the firmware idle power save configurable
+
+Add ath10k_core.idle_ps (default on, as before). On WCN3990 the idle
+power save delays frames to and from an otherwise idle station by up to
+a beacon interval (~100 ms) even with station power save off.
+---
+ drivers/net/wireless/ath/ath10k/core.c | 3 +++
+ drivers/net/wireless/ath/ath10k/core.h | 1 +
+ drivers/net/wireless/ath/ath10k/mac.c  | 2 +-
+ 3 files changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/net/wireless/ath/ath10k/core.c b/drivers/net/wireless/ath/ath10k/core.c
+index 7c2939cbd..0e5ef7b8b 100644
+--- a/drivers/net/wireless/ath/ath10k/core.c
++++ b/drivers/net/wireless/ath/ath10k/core.c
+@@ -52,6 +52,9 @@ module_param(skip_otp, bool, 0644);
+ module_param(fw_diag_log, bool, 0644);
+ module_param_named(frame_mode, ath10k_frame_mode, uint, 0644);
+ module_param_named(coredump_mask, ath10k_coredump_mask, ulong, 0444);
++bool ath10k_idle_ps = true;
++module_param_named(idle_ps, ath10k_idle_ps, bool, 0444);
++MODULE_PARM_DESC(idle_ps, "Let the firmware power save while idle (default on)");
+ 
+ MODULE_PARM_DESC(debug_mask, "Debugging mask");
+ MODULE_PARM_DESC(uart_print, "Uart target debugging");
+diff --git a/drivers/net/wireless/ath/ath10k/core.h b/drivers/net/wireless/ath/ath10k/core.h
+index dfee43261..e8eeb91ba 100644
+--- a/drivers/net/wireless/ath/ath10k/core.h
++++ b/drivers/net/wireless/ath/ath10k/core.h
+@@ -1338,6 +1338,7 @@ static inline bool ath10k_peer_stats_enabled(struct ath10k *ar)
+ 
+ extern unsigned int ath10k_frame_mode;
+ extern unsigned long ath10k_coredump_mask;
++extern bool ath10k_idle_ps;
+ 
+ void ath10k_core_napi_sync_disable(struct ath10k *ar);
+ void ath10k_core_napi_enable(struct ath10k *ar);
+diff --git a/drivers/net/wireless/ath/ath10k/mac.c b/drivers/net/wireless/ath/ath10k/mac.c
+index 8e604697d..ef866fa6b 100644
+--- a/drivers/net/wireless/ath/ath10k/mac.c
++++ b/drivers/net/wireless/ath/ath10k/mac.c
+@@ -5283,7 +5283,7 @@ static int ath10k_start(struct ieee80211_hw *hw)
+ 	}
+ 
+ 	param = ar->wmi.pdev_param->idle_ps_config;
+-	ret = ath10k_wmi_pdev_set_param(ar, param, 1);
++	ret = ath10k_wmi_pdev_set_param(ar, param, ath10k_idle_ps);
+ 	if (ret && ret != -EOPNOTSUPP) {
+ 		ath10k_warn(ar, "failed to enable idle_ps_config: %d\n", ret);
+ 		goto err_core_stop;
+-- 
+2.53.0
+
