@@ -27,6 +27,7 @@ Mainline Linux (7.3) and Ubuntu 26.04 with the Phosh mobile shell on the **OnePl
 | Speaker (TFA9874) | works |
 | Vibration (AW8697), alert slider, volume keys | work |
 | Battery gauge and charging | works |
+| Modem firmware crash recovery | the modem restarts by itself (~7 s), Wi-Fi reconnects (patch 0017, `nord-modem-guard`) |
 | Recovery: rescue system in `recovery_a` with SSH over USB | works |
 | Docker (cgroup v2, overlayfs) | works |
 
@@ -38,9 +39,8 @@ Mainline Linux (7.3) and Ubuntu 26.04 with the Phosh mobile shell on the **OnePl
 | Cameras | camss probes; the PM8008 camera PMIC does not come up under Linux, and there are no mainline drivers for the IMX586 / IMX616 sensors |
 | Fingerprint (Goodix, behind TrustZone) | not possible on mainline: the sensor is only reachable from a QSEE trusted app |
 | Suspend (s2idle) | disabled: a GPU job submitted while tasks freeze hangs the GPU |
-| Modem firmware crash | the phone hangs as the modem comes back; the watchdog reboots it |
 | Modem first boot after power-on | stalls about half of the time; `nord-modem` restarts it (adds ~15 s) |
-| Hardware video decoding (venus) | does not probe |
+| Hardware video decoding (venus) | does not probe. The firmware (VIDEO.IR.1.2) boots and answers SYS_INIT, then stops answering commands, so power collapse and buffer allocation time out |
 | KVM | not possible: Qualcomm's hypervisor keeps EL2 |
 | Idle power | about 60 mA with the screen off (short measurement); no suspend, so far from Android |
 
