@@ -6,13 +6,11 @@ C=0
 A() { amixer -c$C -q cset "name=$1" "$2"; }
 case "$1" in
 start)
-	# the VA back end runs 2 channels: put the mic on both, the voice DSP may take either
+	# one mic, one decimator: the VA back end runs mono (patch 0025)
 	A 'VA DMIC MUX0' DMIC1
-	A 'VA DMIC MUX1' DMIC1
 	A 'VA_AIF1_CAP Mixer DEC0' 1
-	A 'VA_AIF1_CAP Mixer DEC1' 1
+	A 'VA_AIF1_CAP Mixer DEC1' 0
 	A 'VA_DEC0 Volume' 100
-	A 'VA_DEC1 Volume' 100
 	A 'VoiceMMode1 Capture Mixer VA_CODEC_DMA_TX_0' 1
 	# no echo canceller / noise suppressor: those want Android's ACDB calibration
 	A 'VoiceMMode1 TX Topology' ${NORD_VOICE_TX_TOPO:-69488}
