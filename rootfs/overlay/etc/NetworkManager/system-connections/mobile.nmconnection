@@ -1,7 +1,9 @@
 [connection]
 id=mobile
 type=gsm
-autoconnect=true
+# Off: the SIM in this phone has no working data; the modem stays registered for calls and SMS.
+# Turn on with: nmcli con modify mobile connection.autoconnect yes
+autoconnect=false
 
 [gsm]
 apn=internet
