@@ -41,6 +41,7 @@ Mainline Linux (7.3) and Ubuntu 26.04 with the Phosh mobile shell on the **OnePl
 | Fingerprint (Goodix, behind TrustZone) | not possible on mainline: the sensor is only reachable from a QSEE trusted app |
 | Suspend (s2idle) | disabled: a GPU job submitted while tasks freeze hangs the GPU |
 | Modem first boot after power-on | stalls about half of the time; `nord-modem` restarts it (adds ~15 s) |
+| Modem restart after the first 25 s of a boot | used to hang the SoC (the TrustZone shutdown ran without the proxy votes once `sync_state` had dropped the boot-time ones); fixed by patch 0028. A restart right after a stop can still crash the modem firmware, and the restarted modem may stall a few times before it comes up |
 | Hardware video decoding (venus) | does not probe. The firmware (VIDEO.IR.1.2) boots and answers SYS_INIT, then stops answering commands, so power collapse and buffer allocation time out |
 | KVM | not possible: Qualcomm's hypervisor keeps EL2 |
 | Idle power | about 60 mA with the screen off (short measurement); no suspend, so far from Android |
