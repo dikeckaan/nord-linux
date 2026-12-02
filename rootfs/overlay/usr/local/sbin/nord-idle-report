@@ -1,0 +1,34 @@
+#!/bin/bash
+# nord-idle-report [seconds]: measure what the phone does while it should be idle.
+# Prints disk writes per process and per device, CPU wakeups per interrupt, busy processes,
+# and the battery current over the interval. Leave the screen off and the phone untouched.
+T=${1:-300}
+BAT=$(ls -d /sys/class/power_supply/*/ 2>/dev/null | while read d; do [ "$(cat $d/type 2>/dev/null)" = Battery ] && echo $d && break; done)
+
+snap_io() { for p in /proc/[0-9]*; do [ -r $p/io ] && echo "$(basename $p) $(awk '/^write_bytes/ {print $2}' $p/io) $(cat $p/comm 2>/dev/null)"; done; }
+snap_irq() { awk 'NR>1 { s=0; for (i=2; i<=NF && $i ~ /^[0-9]+$/; i++) s+=$i; print $1, s, $NF }' /proc/interrupts; }
+snap_cpu() { for p in /proc/[0-9]*; do [ -r $p/stat ] && awk -v pid=$(basename $p) '{print pid, $14+$15, $2}' $p/stat 2>/dev/null; done; }
+
+sec_w() { awk '$3 ~ /^(sda|sdb|sdc|sdd|sde|sdf)[0-9]*$/ && $3 ~ /[0-9]$/ {print $3, $10}' /proc/diskstats; }
+
+snap_io > /tmp/io0; snap_irq > /tmp/irq0; snap_cpu > /tmp/cpu0; sec_w > /tmp/dk0
+c0=0; n=0
+echo "measuring for ${T}s (battery: ${BAT:-none})"
+i=0
+while [ $i -lt $T ]; do
+	[ -n "$BAT" ] && { c=$(cat $BAT/current_now 2>/dev/null); [ -n "$c" ] && { c0=$((c0 + c)); n=$((n+1)); }; }
+	sleep 5; i=$((i+5))
+done
+snap_io > /tmp/io1; snap_irq > /tmp/irq1; snap_cpu > /tmp/cpu1; sec_w > /tmp/dk1
+
+echo; echo "== disk writes by device (KiB)"
+join /tmp/dk0 /tmp/dk1 | awk '{d=($3-$2)/2; if (d>0) printf "%-8s %8.0f\n", $1, d}'
+echo; echo "== disk writes by process (KiB, top 10)"
+join <(sort /tmp/io0) <(sort /tmp/io1) 2>/dev/null | awk '{d=($4-$2)/1024; if (d>0) printf "%8.0f %s\n", d, $5}' | sort -rn | head -10
+echo; echo "== interrupts per second (top 12)"
+join <(sort /tmp/irq0) <(sort /tmp/irq1) | awk -v t=$T '{r=($4-$2)/t; if (r>0.05) printf "%8.2f %s %s\n", r, $1, $5}' | sort -rn | head -12
+echo; echo "== CPU time by process (ticks, top 10)"
+join <(sort /tmp/cpu0) <(sort /tmp/cpu1) | awk '{d=$4-$2; if (d>0) printf "%6d %s\n", d, $5}' | sort -rn | head -10
+if [ -n "$BAT" ] && [ $n -gt 0 ]; then
+	echo; echo "== battery: average current $((c0 / n / 1000)) mA over ${T}s (sign as the gauge reports), capacity $(cat $BAT/capacity)%"
+fi
