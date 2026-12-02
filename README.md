@@ -19,7 +19,7 @@ Mainline Linux (7.3) and Ubuntu 26.04 with the Phosh mobile shell on the **OnePl
 | Bluetooth (WCN3991) | works (in-band sleep off, see patch 0012) |
 | Modem: SIM, LTE/5G NSA registration, ModemManager over QRTR | works |
 | Mobile data (IPA v4.7, rmnet) | works |
-| Calls | work: earpiece (default) or loudspeaker, switched from the call screen (UCM "Voice Call" verb for callaudiod), and the microphone, through the QDSP6 voice services (q6voice, `nord-callaudio`); the earpiece sounds a little crackly |
+| Calls | work: earpiece (default) or loudspeaker, and the microphone, through the QDSP6 voice services (q6voice, `nord-callaudio`); the call screen's speaker and mute buttons go through `nord-callaudio-dbus` (in place of callaudiod); the earpiece sounds a little crackly |
 | SMS | via ModemManager / Chatty |
 | GPS (modem GNSS through ModemManager, geoclue) | works (fix in ~90 s by a window) |
 | Sensors: accelerometer, light, proximity, compass (Qualcomm Sensor Core via hexagonrpcd + libssc) | work; auto-rotate works |

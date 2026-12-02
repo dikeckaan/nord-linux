@@ -31,7 +31,7 @@ set_route() {
 		A 'Speaker Playback Volume' 6
 		A 'PRI_MI2S_RX Voice Mixer VoiceMMode1' 1 ;;
 	esac
-	echo "$1" > /run/nord-call-route
+	echo "$1" 2>/dev/null > /run/nord-call-route || true
 }
 case "$1" in
 start)
