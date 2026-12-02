@@ -19,7 +19,7 @@ Mainline Linux (7.3) and Ubuntu 26.04 with the Phosh mobile shell on the **OnePl
 | Bluetooth (WCN3991) | works (in-band sleep off, see patch 0012) |
 | Modem: SIM, LTE/5G NSA registration, ModemManager over QRTR | works |
 | Mobile data (IPA v4.7, rmnet) | works |
-| Calls | work hands-free: loudspeaker and microphone through the QDSP6 voice services (q6voice, `nord-callaudio`); no earpiece yet |
+| Calls | work: earpiece (default) or loudspeaker, and the microphone, through the QDSP6 voice services (q6voice, `nord-callaudio`); switch with `nord-voicecall route speaker|earpiece` |
 | SMS | via ModemManager / Chatty |
 | GPS (modem GNSS through ModemManager, geoclue) | works (fix in ~90 s by a window) |
 | Sensors: accelerometer, light, proximity, compass (Qualcomm Sensor Core via hexagonrpcd + libssc) | work; auto-rotate works |
@@ -36,7 +36,7 @@ Mainline Linux (7.3) and Ubuntu 26.04 with the Phosh mobile shell on the **OnePl
 
 | Area | Status |
 |---|---|
-| Earpiece (WCD9380 EAR over SoundWire) | plays (PipeWire route "Earpiece"); it had been driven at -18 dB, the EAR PA scale runs from +6 dB (0) to -18 dB (16). Not yet used for calls |
+| Earpiece (WCD9380 EAR over SoundWire) | works (PipeWire route "Earpiece", and calls); the EAR PA scale runs from +6 dB (0) down to -18 dB (16) |
 | Cameras | camss probes; the PM8008 camera PMIC does not come up under Linux, and there are no mainline drivers for the IMX586 / IMX616 sensors |
 | Fingerprint (Goodix, behind TrustZone) | not possible on mainline: the sensor is only reachable from a QSEE trusted app |
 | Suspend (s2idle) | disabled: a GPU job submitted while tasks freeze hangs the GPU |

@@ -3,17 +3,17 @@
 # services (q6voice, VoiceMMode1): the loudspeaker (primary MI2S, TFA9874) or the earpiece (WCD9380
 # EAR over SoundWire), and the digital mic (VA macro). Opening the VoiceMMode1 PCMs starts the DSP
 # voice session; closing them stops it. The output is kept in /run/nord-call-route; the default
-# comes from /etc/nord/call-route (speaker if missing).
+# comes from /etc/nord/call-route (earpiece if missing).
 C=0
 A() { amixer -c$C -q cset "name=$1" "$2"; }
-default_route() { r=$(cat /etc/nord/call-route 2>/dev/null); [ "$r" = earpiece ] && echo earpiece || echo speaker; }
+default_route() { r=$(cat /etc/nord/call-route 2>/dev/null); [ "$r" = speaker ] && echo speaker || echo earpiece; }
 earpiece() {
 	A 'RX_MACRO RX0 MUX' AIF1_PB
 	A 'RX INT0_1 MIX1 INP0' RX0
 	A 'RX INT0 DEM MUX' CLSH_DSM_OUT
 	A 'RX HPH Mode' CLS_H_HIFI
 	A 'RX_EAR Mode Switch' 1
-	A 'RX_RX0 Digital Volume' 84
+	A 'RX_RX0 Digital Volume' 90	# +6 dB; Android uses 88 (+4 dB)
 	A 'HPHL Switch' 1
 	A 'CLSH Switch' 1
 	A 'RDAC3_MUX' RX1
