@@ -1,0 +1,28 @@
+Description: listener: report unsupported calls to the DSP instead of exiting
+ When the DSP invokes a method hexagonrpcd does not implement (the SM7250 SSC
+ calls apps_std fremove), the listener left its loop without answering, so the
+ daemon exited and the DSP lost its file server. Return the error code to the
+ DSP and keep serving.
+Author: nord-linux
+--- a/hexagonrpcd/listener.c
++++ b/hexagonrpcd/listener.c
+@@ -309,8 +309,17 @@
+ 		ret = invoke_requested_procedure(n_ifaces, ifaces,
+ 						 handle, sc, &result,
+ 						 decoded, &returned);
+-		if (ret)
+-			break;
++		if (ret) {
++			/* Answer with the error in result, no output buffers */
++			if (decoded != NULL)
++				iobuf_free(REMOTE_SCALARS_INBUFS(sc), decoded);
++			decoded = NULL;
++			returned = NULL;
++			sc = REMOTE_SCALARS_MAKE(0, 0, 0);
++			n_outbufs = 0;
++			ret = 0;
++			continue;
++		}
+ 
+ 		if (decoded != NULL)
+ 			iobuf_free(REMOTE_SCALARS_INBUFS(sc), decoded);
