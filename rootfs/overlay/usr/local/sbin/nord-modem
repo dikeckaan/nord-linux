@@ -10,7 +10,7 @@ uim_up() { qrtr-lookup 2>/dev/null | grep -qE "^ +11 +1 +0 +0 "; }
 A=$(rproc adsp); M=$(rproc modem)
 # The modem's first boot after power-on often stalls before it asks for anything (cause unknown) and
 # its own watchdog would kill it ~65 s later ("DOG detects stalled initialization"). A good boot
-# publishes the UIM service within 1-2 s and a restarted modem always comes up, so give it 6 s and
+# publishes the UIM service within 1-2 s and a restarted modem always comes up, so give it 3 s and
 # restart it ourselves.
 # The ADSP (sensors) goes first: it does not need the modem, and the graphical session waits for
 # the sensors (iio-sensor-proxy) so that Phosh sees the accelerometer when it starts.
@@ -19,7 +19,7 @@ wifi_was_up=
 for try in $(seq 1 12); do
 	echo "nord-modem: try $try at $(cut -d" " -f1 /proc/uptime)s, modem $(cat $M/state)"
 	[ "$(cat $M/state)" = running ] || echo start > $M/state
-	i=0; while [ $i -lt 6 ] && ! uim_up; do sleep 1; i=$((i+1)); done
+	i=0; while [ $i -lt 3 ] && ! uim_up; do sleep 1; i=$((i+1)); done
 	uim_up && { echo "nord-modem: modem up after ${i}s (try $try)"; break; }
 
 	echo "nord-modem: modem stalled (try $try at $(cut -d. -f1 /proc/uptime)s), restarting it"
