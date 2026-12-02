@@ -165,6 +165,11 @@ if grep -q 'phenix.kernel_to_recovery=1' /proc/cmdline; then (
 	dev=; for u in /sys/class/block/*/uevent; do grep -q '^PARTNAME=nordroot$' $u && dev=/dev/$(sed -n 's/^DEVNAME=//p' $u); done
 	mkdir -p /mnt/nr
 	[ -n "$dev" ] && mount -t ext4 "$dev" /mnt/nr || exit 0
+	# keep the crashed boot's pstore records (this boot's console replaces them in ramoops)
+	if ls /sys/fs/pstore/* >/dev/null 2>&1; then
+		d=/mnt/nr/var/lib/nord/pstore/$(date +%Y%m%d-%H%M%S); mkdir -p $d
+		cp /sys/fs/pstore/* $d/ 2>/dev/null; log "saved pstore records to ${d#/mnt/nr}"
+	fi
 	f=/mnt/nr/var/lib/nord/phenix-retries; n=$(cat $f 2>/dev/null || echo 0)
 	if [ "$n" -lt 2 ]; then
 		mkdir -p ${f%/*}; echo $((n + 1)) > $f; sync; umount /mnt/nr
