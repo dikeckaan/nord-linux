@@ -13,7 +13,7 @@ earpiece() {
 	A 'RX INT0 DEM MUX' CLSH_DSM_OUT
 	A 'RX HPH Mode' CLS_H_HIFI
 	A 'RX_EAR Mode Switch' 1
-	A 'RX_RX0 Digital Volume' 90	# +6 dB; Android uses 88 (+4 dB)
+	A 'RX_RX0 Digital Volume' 88	# +4 dB, as Android
 	A 'HPHL Switch' 1
 	A 'CLSH Switch' 1
 	A 'RDAC3_MUX' RX1
