@@ -1,9 +1,38 @@
 #!/bin/sh
-# nord-voicecall start|stop: route a modem voice call through the QDSP6 voice services
-# (q6voice, VoiceMMode1). Speaker (primary MI2S, TFA9874) and the digital mic (VA macro).
-# Opening the VoiceMMode1 PCMs starts the DSP voice session; closing them stops it.
+# nord-voicecall start|stop|route earpiece|speaker: route a modem voice call through the QDSP6 voice
+# services (q6voice, VoiceMMode1): the loudspeaker (primary MI2S, TFA9874) or the earpiece (WCD9380
+# EAR over SoundWire), and the digital mic (VA macro). Opening the VoiceMMode1 PCMs starts the DSP
+# voice session; closing them stops it. The output is kept in /run/nord-call-route; the default
+# comes from /etc/nord/call-route (speaker if missing).
 C=0
 A() { amixer -c$C -q cset "name=$1" "$2"; }
+default_route() { r=$(cat /etc/nord/call-route 2>/dev/null); [ "$r" = earpiece ] && echo earpiece || echo speaker; }
+earpiece() {
+	A 'RX_MACRO RX0 MUX' AIF1_PB
+	A 'RX INT0_1 MIX1 INP0' RX0
+	A 'RX INT0 DEM MUX' CLSH_DSM_OUT
+	A 'RX HPH Mode' CLS_H_HIFI
+	A 'RX_EAR Mode Switch' 1
+	A 'RX_RX0 Digital Volume' 84
+	A 'HPHL Switch' 1
+	A 'CLSH Switch' 1
+	A 'RDAC3_MUX' RX1
+	A 'EAR_RDAC Switch' 1
+	A 'EAR_PA Volume' 0	# +6 dB; the scale runs down to -18 dB at 16
+}
+set_route() {
+	case "$1" in
+	earpiece)
+		earpiece
+		A 'PRI_MI2S_RX Voice Mixer VoiceMMode1' 0
+		A 'RX_CODEC_DMA_RX_0 Voice Mixer VoiceMMode1' 1 ;;
+	*)
+		A 'RX_CODEC_DMA_RX_0 Voice Mixer VoiceMMode1' 0
+		A 'Speaker Playback Volume' 6
+		A 'PRI_MI2S_RX Voice Mixer VoiceMMode1' 1 ;;
+	esac
+	echo "$1" > /run/nord-call-route
+}
 case "$1" in
 start)
 	# one mic, one decimator: the VA back end runs mono (patch 0025)
@@ -14,16 +43,19 @@ start)
 	A 'VoiceMMode1 Capture Mixer VA_CODEC_DMA_TX_0' 1
 	# no echo canceller / noise suppressor: those want Android's ACDB calibration
 	A 'VoiceMMode1 TX Topology' ${NORD_VOICE_TX_TOPO:-69488}
-	A 'PRI_MI2S_RX Voice Mixer VoiceMMode1' 1
-	A 'Speaker Playback Volume' 6
+	set_route "$(default_route)"
 	/usr/local/sbin/nord-voicecall-hold hw:$C,4 >/run/nord-voicecall.log 2>&1 &
 	echo $! > /run/nord-voicecall.pids
 	;;
+route)
+	set_route "$2"
+	;;
 stop)
 	[ -f /run/nord-voicecall.pids ] && kill $(cat /run/nord-voicecall.pids) 2>/dev/null
-	rm -f /run/nord-voicecall.pids
+	rm -f /run/nord-voicecall.pids /run/nord-call-route
 	A 'PRI_MI2S_RX Voice Mixer VoiceMMode1' 0
+	A 'RX_CODEC_DMA_RX_0 Voice Mixer VoiceMMode1' 0
 	A 'VoiceMMode1 Capture Mixer VA_CODEC_DMA_TX_0' 0
 	;;
-*) echo "usage: $0 start|stop" >&2; exit 2 ;;
+*) echo "usage: $0 start|stop|route earpiece|speaker" >&2; exit 2 ;;
 esac
