@@ -9,10 +9,11 @@ if [ -z "${PUBKEY:-}" ]; then
 fi
 PUBKEY=${PUBKEY:-}
 PKGS="busybox busybox-extras dropbear iproute2 iw wpa_supplicant rmtfs tqftpserv qrtr
-      libqmi qmi-utils modemmanager dbus eudev polkit linux-firmware-ath10k e2fsprogs dosfstools util-linux-misc
+      libqmi qmi-utils modemmanager dbus eudev polkit linux-firmware-ath10k linux-firmware-qcom e2fsprogs dosfstools util-linux-misc
       strace less nano ca-certificates curl"
 
 # 1. Alpine rootfs for the initramfs (native arm64 container)
+mkdir -p "$(dirname "$HERE")/firmware"
 docker run --rm -i --platform linux/arm64 -v "$HERE:/nord" -v "$(dirname "$HERE")/firmware:/fw:ro" -e PKGS="$PKGS" -e PUBKEY="$PUBKEY" alpine:edge sh -s <<'IN'
 set -e
 R=/tmp/root; mkdir -p $R/etc/apk
@@ -32,6 +33,10 @@ PATH=$PATH:/usr/lib/polkit-1; for a in mount sleep ln sed reboot watchdog busybo
 done
 # keep only the ath10k WCN3990 firmware
 find $R/lib/firmware/ath10k -mindepth 1 -maxdepth 1 ! -name WCN3990 -exec rm -rf {} +
+# linux-firmware-qcom pulls in other firmware: keep only ath10k and qcom
+find $R/lib/firmware -mindepth 1 -maxdepth 1 ! -name ath10k ! -name qcom -exec rm -rf {} +
+# keep only the Adreno 620 microcode (SQE, GMU) from linux-firmware-qcom
+find $R/lib/firmware/qcom -mindepth 1 ! -name 'a650_sqe.fw*' ! -name 'a650_gmu.bin*' -exec rm -rf {} + 2>/dev/null || true
 mkdir -p $R/root/.ssh && echo "$PUBKEY" > $R/root/.ssh/authorized_keys && chmod 700 $R/root/.ssh && chmod 600 $R/root/.ssh/authorized_keys
 sed -i 's|^root:[^:]*:|root::|' $R/etc/shadow
 # system users that --no-scripts did not create (dbus, polkit config references)
@@ -41,12 +46,11 @@ mkdir -p $R/var/lib/dbus
 echo nord > $R/etc/hostname; printf 'nameserver 1.1.1.1\n' > $R/etc/resolv.conf
 # device firmware pulled from Android's /vendor/firmware (firmware/vendor, not in git)
 FWD=$R/lib/firmware/qcom/sm7250/oneplus/avicii; mkdir -p $FWD
-if [ -d /fw/vendor ]; then
-	cp /fw/vendor/ipa_fws.* /fw/vendor/a620_zap.* $FWD/ 2>/dev/null || true
-	# GPU microcode from linux-firmware: the copies in Android's /vendor are too old for mainline (SQE < 95)
-	cp /fw/linux-firmware/qcom/a650_gmu.bin /fw/linux-firmware/qcom/a650_sqe.fw $R/lib/firmware/qcom/
-fi
-ls $FWD | grep -q ipa_fws.mdt || echo "WARNING: ipa_fws missing: mobile data will not work"
+# (adb pull /vendor/firmware/ipa_fws.* /vendor/firmware/a620_zap.* firmware/vendor/)
+[ -d /fw/vendor ] && cp /fw/vendor/ipa_fws.* /fw/vendor/a620_zap.* $FWD/ 2>/dev/null || true
+# The GPU microcode comes from linux-firmware-qcom above: Android's copies are too old (SQE < 95).
+ls $FWD | grep -q ipa_fws.mdt || echo "WARNING: firmware/vendor/ipa_fws.* missing: no mobile data"
+ls $FWD | grep -q a620_zap.mdt || echo "WARNING: firmware/vendor/a620_zap.* missing: no GPU acceleration"
 install -m 755 /nord/initramfs/nord-sim /nord/initramfs/nord-data $R/usr/bin/
 mkdir -p $R/var/lib/polkit && chmod 700 $R/var/lib/polkit
 install -m 755 /nord/initramfs/init $R/init

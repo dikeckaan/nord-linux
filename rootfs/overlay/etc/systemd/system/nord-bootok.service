@@ -4,5 +4,7 @@ After=multi-user.target
 [Service]
 Type=oneshot
 ExecStart=/usr/local/sbin/nord-bootok current
+# a good boot: the rescue system may again send us back here after a Phoenix recovery start
+ExecStartPost=/bin/rm -f /var/lib/nord/phenix-retries
 [Install]
 WantedBy=multi-user.target
