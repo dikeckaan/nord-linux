@@ -1,0 +1,14 @@
+[Unit]
+Description=Release the panel from the text console before the graphical session
+# phoc's first modeset sometimes fails with EBUSY while fbcon still owns the panel and the
+# session then never shows: hand the display over before GDM starts.
+Before=gdm.service display-manager.service
+ConditionPathExists=/sys/class/vtconsole/vtcon1/bind
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'for v in /sys/class/vtconsole/vtcon*; do grep -q "frame buffer" $v/name && echo 0 > $v/bind; done; true'
+RemainAfterExit=yes
+
+[Install]
+WantedBy=graphical.target
