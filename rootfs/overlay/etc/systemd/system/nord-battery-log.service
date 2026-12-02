@@ -1,0 +1,11 @@
+[Unit]
+Description=Nord: log battery current to /run every 30 s (and an idle report when unplugged)
+After=local-fs.target
+
+[Service]
+ExecStartPre=/bin/sh -c 'mountpoint -q /sys/kernel/debug || mount -t debugfs none /sys/kernel/debug'
+ExecStart=/usr/local/sbin/nord-battery-log
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

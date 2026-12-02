@@ -1,0 +1,22 @@
+#!/bin/sh
+# Log the battery every 30 s to /run/nord-battery.log (RAM, no flash writes):
+# time, uptime, status, capacity %, current mA, voltage mV, panel active.
+# When the phone is unplugged, also run a 10 min nord-idle-report into /run/nord-idle-unplugged.txt.
+B=$(for d in /sys/class/power_supply/*; do [ "$(cat $d/type 2>/dev/null)" = Battery ] && echo $d && break; done)
+U=/sys/class/power_supply/pm7250b-usb
+LOG=/run/nord-battery.log
+[ -n "$B" ] || exit 1
+echo "# time uptime status capacity current_mA voltage_mV panel" >> $LOG
+was_online=1
+while :; do
+	panel=$(grep -m1 -A2 "crtc-0" /sys/kernel/debug/dri/0/state 2>/dev/null | grep -o "active=[01]" | head -1)
+	echo "$(date +%T) $(cut -d' ' -f1 /proc/uptime) $(cat $B/status) $(cat $B/capacity) $(($(cat $B/current_now)/1000)) $(($(cat $B/voltage_now)/1000)) ${panel:-?}" >> $LOG
+	online=$(cat $U/online 2>/dev/null || echo 1)
+	if [ "$online" = 0 ] && [ "$was_online" = 1 ]; then
+		echo "# unplugged at $(date +%T)" >> $LOG
+		( sleep 60; /usr/local/sbin/nord-idle-report 600 > /run/nord-idle-unplugged.txt 2>&1 ) &
+	fi
+	[ "$online" = 1 ] && [ "$was_online" = 0 ] && echo "# plugged in at $(date +%T)" >> $LOG
+	was_online=$online
+	sleep 30
+done
