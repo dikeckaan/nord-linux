@@ -143,7 +143,11 @@ log "udev, dbus, ModemManager started"
 # keep the panel dark if a driver turned it back on
 ( for i in 1 2 3 4 5 6; do sleep 10; blank; done ) &
 
+# A plain reboot can hang in a driver's shutdown here (seen in the rescue system): try it, and
+# restart through sysrq (no device shutdown) if it has not happened 10 s later.
+hard_reboot() { sync; ( sleep 10; echo 1 > /proc/sys/kernel/sysrq; echo b > /proc/sysrq-trigger ) & rebootto "$@"; }
+
 # No USB host after 90 s: reboot (lands back in Android once the slot is out of tries).
 ( sleep 90; st=$(cat /sys/class/udc/*/state 2>/dev/null)
-  [ "$st" = configured ] || { log "no USB host ($st), rebooting"; reboot -f; } ) &
+  [ "$st" = configured ] || { log "no USB host ($st), rebooting"; hard_reboot; } ) &
 exec sh -c 'while :; do sleep 3600; done'
