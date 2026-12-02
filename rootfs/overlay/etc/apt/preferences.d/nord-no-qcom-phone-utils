@@ -1,0 +1,6 @@
+# nord-linux manages its own boot image, slot marking, firmware and Bluetooth address.
+# These packages (Recommends of hexagonrpcd) would write boot images from a kernel postinst hook,
+# mark A/B slots, extract firmware from Android partitions and race nord-bluetooth: never install them.
+Package: qcom-phone-utils qbootctl droid-juicer
+Pin: release *
+Pin-Priority: -1
