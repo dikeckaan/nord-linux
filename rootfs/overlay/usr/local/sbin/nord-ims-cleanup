@@ -1,0 +1,12 @@
+#!/bin/sh
+# nord-ims-cleanup: delete the IMS bearers a previous 81voltd left in ModemManager. 81voltd does
+# not disconnect its bearer when it stops, and a new one for the same APN then fails with
+# "call-already-present", so IMS (VoLTE) stays unregistered.
+m=$(mmcli -L 2>/dev/null | sed -n 's|.*/Modem/\([0-9]*\) .*|\1|p' | head -1)
+[ -n "$m" ] || exit 0
+for b in $(mmcli -m "$m" -K 2>/dev/null | sed -n 's|.*bearers.value\[[0-9]*\] *: ||p'); do
+	[ "$(mmcli -b "$b" -K 2>/dev/null | sed -n 's|^bearer.properties.apn *: ||p')" = ims ] || continue
+	mmcli -b "$b" --disconnect >/dev/null 2>&1
+	mmcli -m "$m" --delete-bearer="$b" >/dev/null 2>&1 && echo "nord-ims-cleanup: removed $b"
+done
+exit 0

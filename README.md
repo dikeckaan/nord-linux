@@ -20,6 +20,7 @@ Mainline Linux (7.3) and Ubuntu 26.04 with the Phosh mobile shell on the **OnePl
 | Modem: SIM, LTE/5G NSA registration, ModemManager over QRTR | works |
 | Mobile data (IPA v4.7, rmnet) | works |
 | Calls | work: earpiece (default) or loudspeaker, and the microphone, through the QDSP6 voice services (q6voice, `nord-callaudio`); the call screen's speaker and mute buttons go through `nord-callaudio-dbus` (in place of callaudiod); the earpiece sounds a little crackly |
+| VoLTE (IMS) | registers (voice, SMS and video services on Vodafone TR) through `81voltd`, which serves the modem's IMS data service and brings up the `ims` bearer through ModemManager. Needs ModemManager with the upstream netlink fix (`tools/build-modemmanager.sh`: 1.25.95 crashes on the second multiplexed bearer) |
 | SMS | via ModemManager / Chatty |
 | GPS (modem GNSS through ModemManager, geoclue) | works (fix in ~90 s by a window) |
 | Sensors: accelerometer, light, proximity, compass (Qualcomm Sensor Core via hexagonrpcd + libssc) | work; auto-rotate works |
@@ -104,7 +105,7 @@ kernel/build.sh && kernel/mkboot.sh
    `nordroot` partition with `tools/gpt-userdata` (only userdata's end moves; both GPT copies
    are rewritten).
 3. Create an Ubuntu 26.04 arm64 root on `nordroot` (`device/` has the chroot scripts we used),
-   install Phosh, GDM, ModemManager, NetworkManager, hexagonrpcd and the packages from
+   install Phosh, GDM, ModemManager (rebuilt with `tools/build-modemmanager.sh`), 81voltd, NetworkManager, hexagonrpcd and the packages from
    `tools/build-sensors.sh`, and copy `rootfs/overlay/` over it.
 4. From fastboot: `fastboot erase dtbo_a && fastboot flash boot_a kernel/out/nord-boot.img && fastboot set_active a && fastboot reboot`.
 5. Later updates from the running system: `kernel/flash-live.sh`, modules with
