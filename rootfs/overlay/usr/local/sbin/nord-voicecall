@@ -6,9 +6,13 @@ C=0
 A() { amixer -c$C -q cset "name=$1" "$2"; }
 case "$1" in
 start)
+	# the VA back end runs 2 channels: put the mic on both, the voice DSP may take either
 	A 'VA DMIC MUX0' DMIC1
+	A 'VA DMIC MUX1' DMIC1
 	A 'VA_AIF1_CAP Mixer DEC0' 1
+	A 'VA_AIF1_CAP Mixer DEC1' 1
 	A 'VA_DEC0 Volume' 100
+	A 'VA_DEC1 Volume' 100
 	A 'VoiceMMode1 Capture Mixer VA_CODEC_DMA_TX_0' 1
 	A 'PRI_MI2S_RX Voice Mixer VoiceMMode1' 1
 	A 'Speaker Playback Volume' 6

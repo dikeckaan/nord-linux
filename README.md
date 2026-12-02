@@ -19,7 +19,7 @@ Mainline Linux (7.3) and Ubuntu 26.04 with the Phosh mobile shell on the **OnePl
 | Bluetooth (WCN3991) | works (in-band sleep off, see patch 0012) |
 | Modem: SIM, LTE/5G NSA registration, ModemManager over QRTR | works |
 | Mobile data (IPA v4.7, rmnet) | works |
-| Calls | ring and can be answered/placed; **no call audio yet** |
+| Calls | ring and can be answered/placed; the caller is heard on the loudspeaker (QDSP6 voice, `nord-callaudio`); **the microphone does not reach the call yet** |
 | SMS | via ModemManager / Chatty |
 | GPS (modem GNSS through ModemManager, geoclue) | works (fix in ~90 s by a window) |
 | Sensors: accelerometer, light, proximity, compass (Qualcomm Sensor Core via hexagonrpcd + libssc) | work; auto-rotate works |
@@ -37,7 +37,7 @@ Mainline Linux (7.3) and Ubuntu 26.04 with the Phosh mobile shell on the **OnePl
 | Area | Status |
 |---|---|
 | Earpiece (WCD9380 EAR over SoundWire) | the amplifier powers up and the SoundWire data now arrives (patch 0019), but the signal is silent |
-| Call audio | needs voice support for the modem DSP (q6voice), which mainline does not have |
+| Call audio uplink | the DSP voice session runs (q6voice, patches 0023/0024), but no mic reaches it: the DSP does not take the VA codec DMA port, and the TX macro mics (digital and analog) still record silence |
 | Cameras | camss probes; the PM8008 camera PMIC does not come up under Linux, and there are no mainline drivers for the IMX586 / IMX616 sensors |
 | Fingerprint (Goodix, behind TrustZone) | not possible on mainline: the sensor is only reachable from a QSEE trusted app |
 | Suspend (s2idle) | disabled: a GPU job submitted while tasks freeze hangs the GPU |
