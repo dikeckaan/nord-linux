@@ -1,90 +1,110 @@
 # nord-linux
 
-Linux on the OnePlus Nord (avicii, SM7250). Goal: postmarketOS, Ubuntu desktop and Ubuntu
-mobile images on one mainline kernel with Docker support. Android stays on slot b; Linux boots
-from slot a.
+Mainline Linux (7.3) and Ubuntu 26.04 with the Phosh mobile shell on the **OnePlus Nord**
+(`avicii`, Snapdragon 765G / SM7250). Android stays installed on slot b; Linux boots from slot a.
 
-## Status (mainline 7.3-rc7 + lazybrar/avicii-mainline + patches here)
+> **Status: experimental, for developers.** There is no installable image yet: you build the
+> kernel and boot image from this repo and bring your own Ubuntu root filesystem (see below).
+> Installing it involves shrinking Android's userdata partition and erasing `dtbo_a`. Take a
+> full backup first and be ready to recover with the MSM download tool.
 
-| | |
+## What works
+
+| Area | Status |
 |---|---|
-| Boot, 8 CPUs, 7.3 GB RAM, UFS | works |
-| USB networking (NCM, 172.16.42.1) + ACM serial, SSH | works |
-| Wi-Fi (WCN3990 via ath10k_snoc, firmware from the phone's own partitions) | works |
-| Modem: registration (LTE + 5G NSA), ModemManager over QRTR | works |
-| Mobile data (IPA v4.7 + rmnet/QMAP, `nord-data`) | works (~100 Mbit/s measured) |
-| Display (AMS644VK04, DSI command mode + DSC) | works: text console on the panel; power key short press toggles, off after 3 min idle (`nord-screen`) |
-| KVM | not available: Qualcomm's hypervisor keeps EL2 (`kvm: HYP mode not available`) |
-| Ubuntu 26.04.1 on `nordroot` (64 GB carved off userdata), systemd, NetworkManager | works |
-| Docker (overlayfs, cgroup v2), zram swap | works |
+| Display (AMS644VK04, DSI command mode + DSC), 60 fps, brightness, power key on/off | works |
+| Touch (Goodix GT9886) | works |
+| GPU (Adreno 620, Mesa freedreno), Phosh/phoc with GPU rendering | works |
+| Wi-Fi (WCN3990, ath10k_snoc) | works; latency spikes of up to ~100 ms when idle (not solved) |
+| Bluetooth (WCN3991) | works (in-band sleep off, see patch 0012) |
+| Modem: SIM, LTE/5G NSA registration, ModemManager over QRTR | works |
+| Mobile data (IPA v4.7, rmnet) | works |
+| Calls | ring and can be answered/placed; **no call audio yet** |
+| SMS | via ModemManager / Chatty |
+| GPS (modem GNSS through ModemManager, geoclue) | works (fix in ~90 s by a window) |
+| Sensors: accelerometer, light, proximity, compass (Qualcomm Sensor Core via hexagonrpcd + libssc) | work; auto-rotate works |
+| NFC (NXP PN553, nxp-nci) | detects tags (kernel NFC; Ubuntu has no neard) |
+| Speaker (TFA9874) | works |
+| Vibration (AW8697), alert slider, volume keys | work |
+| Battery gauge and charging | works |
+| Recovery: rescue system in `recovery_a` with SSH over USB | works |
+| Docker (cgroup v2, overlayfs) | works |
 
-Known issues: dual SIM (only the primary-session card is powered, see `initramfs/init`); the
-default data subscription (DDS) is stored by the modem and set from Android; the modem
-stalls on some boots before it asks for anything (its watchdog would kill it after ~65 s), so
-`nord-modem` restarts it when its UIM service is not up 20 s after start: mobile data and Wi-Fi
-can take up to ~80 s after boot. The clock starts in 1970 until NTP runs.
+## What does not work (yet)
 
-## Display
+| Area | Status |
+|---|---|
+| Earpiece, microphones, call audio (WCD9380 over SoundWire) | codec probes, audio does not flow |
+| Cameras | camss probes; the PM8008 camera PMIC does not come up under Linux, and there are no mainline drivers for the IMX586 / IMX616 sensors |
+| Fingerprint (Goodix, behind TrustZone) | not possible on mainline: the sensor is only reachable from a QSEE trusted app |
+| Suspend (s2idle) | disabled: a GPU job submitted while tasks freeze hangs the GPU |
+| Modem firmware crash | the phone hangs as the modem comes back; the watchdog reboots it |
+| Modem first boot after power-on | stalls about half of the time; `nord-modem` restarts it (adds ~15 s) |
+| Hardware video decoding (venus) | does not probe |
+| KVM | not possible: Qualcomm's hypervisor keeps EL2 |
+| Idle power | about 60 mA with the screen off (short measurement); no suspend, so far from Android |
 
-The panel decoded only the first DSC slice of every 144 lines under mainline (garbage stripes),
-whatever the PPS, slice height, link rate or DSC encoder count. The fix came from the downstream
-4.19 kernel used as a reference (`kernel/build-ds.sh` builds it with /dev/mem and debugfs):
-its display registers were identical to mainline, but OnePlus' `dsi_cmd_log_switch` showed that,
-after display on, it sends the PPS again as a standard PPS packet and then cycles display off/on.
-`kernel/patches/0003` does the same (plus DCS long writes and the 832 Mbps link),
-`0004` takes over the downstream tear-check sync height.
+## How it boots
 
-Tools for this kind of work: `tools/regdump` (display registers via /dev/mem, static) and
-`nord-regdump`/`nord-poke`/`nord-pattern`/`nord-paneltest` on the phone. Mainline boots need
-`dtbo_a` erased; the downstream kernel needs it (a copy of `dtbo_b`).
+`boot_a` holds the kernel, the device tree and a small Alpine initramfs. Its `init` brings up
+USB networking (NCM, the phone is 172.16.42.1) and `switch_root`s into the Ubuntu system on a
+`nordroot` ext4 partition carved off userdata. With `nord.rescue` on the command line, or when
+`nordroot` is missing, it stays in the initramfs with SSH. The same image with `nord.rescue` is
+written to `recovery_a`, which the bootloader starts after crashes.
 
-## Internal storage
+Firmware is never copied into the repo or the root filesystem: `nord-firmware` mounts the
+phone's own `modem`, `dsp`, `persist` and `bluetooth` partitions read-only and points the kernel
+and the Qualcomm daemons at them.
 
-Android's userdata (f2fs, metadata-encrypted) was shrunk live from Android with `tools/f2fs-shrink`
-(F2FS_IOC_RESIZE_FS), then `tools/gpt-userdata` moved only userdata's end in both GPT copies and
-added `nordroot` (sda17, ext4) behind it. Every other partition is unchanged. The original GPT is
-in `backup/gpt/`.
+## Repository layout
 
-## Boot flow
+- `kernel/build.sh` – builds the kernel in Docker (`nord-kbuild` image, `nord-ksrc` volume) on
+  top of torvalds' tree plus [lazybrar/avicii-mainline](https://github.com/lazybrar/avicii-mainline)
+- `kernel/patches/` – our kernel patches (each with a description of the problem it fixes)
+- `kernel/config/` – config fragments
+- `kernel/mkboot.sh` – initramfs and `boot.img` (`kernel/out/nord-boot.img`), kernel command line
+- `kernel/flash-live.sh`, `kernel/flash-recovery.sh` – write `boot_a` / `recovery_a` from a running system
+- `kernel/initramfs/` – `init`, SIM/data helpers, `rebootto`
+- `kernel/build-ds.sh` – the downstream 4.19 kernel, used as a reference for hardware bring-up
+- `rootfs/overlay/` – everything added to Ubuntu: firmware mounts, modem bring-up and crash
+  recovery, Bluetooth bring-up, sensors, Phosh/GDM config, power and logging settings
+- `rootfs/patches/` – patches for Ubuntu packages (hexagonrpcd)
+- `tools/` – `gpt-userdata`, `f2fs-shrink` (partitioning), `regdump`, `sahara-reset.py`
+  (reboots a phone stuck in Qualcomm crashdump), sensor package builds, idle/battery reports
+- `device/` – first-stage scripts that set Ubuntu up in a chroot from Android
 
-`boot_a` holds the kernel and the Alpine bring-up initramfs. Its `init` brings up USB networking
-and then `switch_root`s into the system on the `nordroot` partition (systemd). If that is missing or
-broken (no `/lib/systemd/systemd`), or with `nord.rescue` on the cmdline, it stays in the initramfs
-with SSH/telnet on 172.16.42.1 and its own modem stack.
+Not in git: partition backups, firmware pulled from the phone, build output.
 
-`rootfs/overlay/` is what we add to Ubuntu: firmware mounts from the phone's partitions
-(`nord-firmware`), modem start + SIM binding (`nord-modem`, `nord-sim`), USB networking
-(`nord-usb`), the screen/power key service (`nord-screen`), NetworkManager config and a mobile
-data connection (APN `internet`). Wi-Fi profiles with passwords live only on the phone.
-Kernel modules ship as `usr/lib/modules` (Ubuntu is usrmerged: never extract a `lib/` tree at `/`).
-
-## Layout
-
-- `kernel/build.sh` – builds the kernel in Docker (`nord-kbuild` image, `nord-ksrc` volume)
-- `kernel/patches/` – our kernel patches (IPA for SM7250)
-- `kernel/config/` – config fragments on top of upstream avicii configs
-- `kernel/mkboot.sh` – Alpine bring-up initramfs + boot.img (`kernel/out/nord-boot.img`)
-- `kernel/initramfs/` – init, `nord-sim`, `nord-data`, `rebootto`
-- `kernel/flash-live.sh` – write a new image to `boot_a` from a running nord-linux
-- `kernel/nsh` – run a command on the phone over SSH
-- `rootfs/overlay/` – files added to the Ubuntu root (firmware blobs not in git)
-- `tools/` – `gpt-userdata`, `f2fs-shrink` (static aarch64 builds in `tools/bin/`)
-- `device/` – Android-side Ubuntu chroot (first stage, still usable)
-
-Not in git: `backup/` (full partition dump incl. EFS/IMEI), `firmware/` (vendor firmware pulled
-from Android), `cache/`, `kernel/out/`, `third_party/`.
-
-## Build and flash
+## Building
 
 ```sh
 docker build -t nord-kbuild kernel
 kernel/build.sh && kernel/mkboot.sh
-# first time, from fastboot: erase dtbo_a once, flash boot_a, select slot a
-fastboot erase dtbo_a && fastboot flash boot_a kernel/out/nord-boot.img && fastboot set_active a && fastboot reboot
-# later, from a running nord-linux:
-kernel/flash-live.sh
-# modules to the Ubuntu root
-kernel/nsh 'tar -C / -xzf -' < kernel/out/modules.tar.gz
 ```
 
-Back to Android: `kernel/nsh rebootto bootloader`, then `fastboot set_active b && fastboot reboot`.
+## Installing (outline)
+
+1. Unlock the bootloader and back up every partition (`dd` from a rooted Android, or EDL).
+2. Make room for Linux: shrink userdata with `tools/f2fs-shrink` from Android, then add a
+   `nordroot` partition with `tools/gpt-userdata` (only userdata's end moves; both GPT copies
+   are rewritten).
+3. Create an Ubuntu 26.04 arm64 root on `nordroot` (`device/` has the chroot scripts we used),
+   install Phosh, GDM, ModemManager, NetworkManager, hexagonrpcd and the packages from
+   `tools/build-sensors.sh`, and copy `rootfs/overlay/` over it.
+4. From fastboot: `fastboot erase dtbo_a && fastboot flash boot_a kernel/out/nord-boot.img && fastboot set_active a && fastboot reboot`.
+5. Later updates from the running system: `kernel/flash-live.sh`, modules with
+   `kernel/nsh 'tar -C / -xzf -' < kernel/out/modules.tar.gz`.
+
+Back to Android: `fastboot set_active b && fastboot reboot`.
+
+## Credits
+
+- [lazybrar/avicii-mainline](https://github.com/lazybrar/avicii-mainline) – the mainline device tree and patches this builds on
+- The Linux kernel and linux-msm communities (ath10k, qcom remoteproc/QRTR, IPA, msm DRM)
+- postmarketOS, Mobian and the Phosh, ModemManager, hexagonrpcd and libssc developers
+- sreeshankark/android_kernel_oneplus_avicii – the downstream kernel used as a hardware reference
+
+## License
+
+Kernel patches are GPL-2.0, like the kernel. Everything else in this repository is GPL-2.0-only
+unless a file says otherwise.

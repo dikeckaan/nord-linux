@@ -17,5 +17,22 @@ for f in /run/fw/modem/image/*; do t=$LFW/${f##*/}; [ -e "$t" ] && [ ! -L "$t" ]
 for f in /usr/lib/firmware/qcom/sm7250/oneplus/avicii/*; do [ -e "$f" ] && ln -sf "$f" $FW/; done
 ln -sf /run/fw/persist/bdwlan.bin /run/firmware/ath10k/WCN3990/hw1.0/avicii/board.bin
 mkdir -p /run/readonly/firmware; ln -sfn /run/fw/modem/image /run/readonly/firmware/image
+# Bluetooth (WCN3991): rampatch and NVM from the phone's bluetooth partition
+mkdir -p /run/fw/bluetooth /run/firmware/qca
+mountpoint -q /run/fw/bluetooth || mount -t vfat -o ro,shortname=lower /dev/disk/by-partlabel/bluetooth_$slot /run/fw/bluetooth
+for f in /run/fw/bluetooth/image/*; do [ -e "$f" ] && ln -sf "$f" /run/firmware/qca/; done
+# Sensor Core: the tree hexagonrpcd serves to the ADSP (DSP libraries from dsp, registry from persist).
+# The registry config JSONs are left out on purpose: with them the SSC tries to rebuild the registry,
+# which hexagonfs can not write; the registry Android generated is complete.
+# The persist files belong to Android's system user (mode 600) and the partition is mounted
+# read-only, so copy the registry (~3 MB) to RAM for hexagonrpcd, which runs as fastrpc.
+SNS=/run/qcom-sensors; rm -rf $SNS; mkdir -p $SNS/sensors
+ln -sfn /run/fw/dsp $SNS/dsp
+REG=/run/fw/persist/sensors/registry
+cp -r $REG/registry $SNS/sensors/registry
+cp $REG/sns_reg_config $SNS/sensors/sns_reg.conf
+cp $REG/sns_reg_version $SNS/sensors/sns_reg_version
+chown -R fastrpc:fastrpc $SNS/sensors 2>/dev/null; chmod -R u=rwX,go=rX $SNS/sensors
+ln -sfn /sys/devices/soc0 $SNS/socinfo
 echo -n /run/firmware > /sys/module/firmware_class/parameters/path
 echo "nord-firmware: $(ls $FW | wc -l) files from modem_$slot"
