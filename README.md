@@ -36,7 +36,7 @@ Mainline Linux (7.3) and Ubuntu 26.04 with the Phosh mobile shell on the **OnePl
 
 | Area | Status |
 |---|---|
-| Earpiece (WCD9380 EAR over SoundWire) | the amplifier powers up and the SoundWire data now arrives (patch 0019), but the signal is silent |
+| Earpiece (WCD9380 EAR over SoundWire) | plays (PipeWire route "Earpiece"); it had been driven at -18 dB, the EAR PA scale runs from +6 dB (0) to -18 dB (16). Not yet used for calls |
 | Cameras | camss probes; the PM8008 camera PMIC does not come up under Linux, and there are no mainline drivers for the IMX586 / IMX616 sensors |
 | Fingerprint (Goodix, behind TrustZone) | not possible on mainline: the sensor is only reachable from a QSEE trusted app |
 | Suspend (s2idle) | disabled: a GPU job submitted while tasks freeze hangs the GPU |
