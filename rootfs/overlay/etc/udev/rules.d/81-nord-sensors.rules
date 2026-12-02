@@ -1,0 +1,3 @@
+# OnePlus Nord: the ADSP's Sensor Core also has the accelerometer (BMI260) and the proximity sensor
+# (STK3A5X); iio-sensor-proxy's own rule only enables light and compass for fastrpc-adsp.
+SUBSYSTEM=="misc", KERNEL=="fastrpc-adsp", ENV{IIO_SENSOR_PROXY_TYPE}+="ssc-accel ssc-proximity", TAG+="systemd", ENV{SYSTEMD_WANTS}+="iio-sensor-proxy.service"
