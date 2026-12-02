@@ -11,7 +11,10 @@ A=$(rproc adsp); M=$(rproc modem)
 # The modem's first boot after power-on often stalls before it asks for anything (cause unknown) and
 # its own watchdog would kill it ~65 s later ("DOG detects stalled initialization"). A good boot
 # publishes the UIM service within 1-2 s and a restarted modem always comes up, so give it 6 s and
-# restart it ourselves. The ADSP starts after the modem.
+# restart it ourselves.
+# The ADSP (sensors) goes first: it does not need the modem, and the graphical session waits for
+# the sensors (iio-sensor-proxy) so that Phosh sees the accelerometer when it starts.
+[ -n "$A" ] && [ "$(cat $A/state)" != running ] && echo start > $A/state
 wifi_was_up=
 for try in $(seq 1 12); do
 	echo "nord-modem: try $try at $(cut -d" " -f1 /proc/uptime)s, modem $(cat $M/state)"
