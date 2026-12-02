@@ -1,0 +1,109 @@
+From 878ca489b318c58505f898f8b70e4250558dd33a Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Wed, 2 Dec 2026 22:14:01 +0000
+Subject: [PATCH] ASoC: tfa9874: switch the amplifier with the stream mute, not
+ DAPM
+
+DAPM powers the playback path at prepare. PipeWire prepares each PCM it
+probes (every session start, so at each boot) without starting it, so the
+class-D stage switched on and off and the speaker clicked whatever the
+alert slider said. Enable AMPE when the stream starts and disable it when
+it stops (mute_unmute_on_trigger); the manager (POWER) still follows
+DAPM. The links are nonatomic, so the I2C writes may sleep.
+---
+ sound/soc/codecs/tfa9874.c | 67 +++++++++++++++++++++-----------------
+ 1 file changed, 38 insertions(+), 29 deletions(-)
+
+diff --git a/sound/soc/codecs/tfa9874.c b/sound/soc/codecs/tfa9874.c
+index dc957185d..3d933110b 100644
+--- a/sound/soc/codecs/tfa9874.c
++++ b/sound/soc/codecs/tfa9874.c
+@@ -195,9 +195,44 @@ static int tfa9874_dai_hw_params(struct snd_pcm_substream *substream,
+ 	return 0;
+ }
+ 
++/*
++ * The amplifier stage is switched with the stream's mute, at trigger time, not
++ * by DAPM: DAPM powers the path up at prepare, and PipeWire prepares every PCM
++ * it probes (at each session start) without ever starting it, so each probe
++ * switched the class-D stage on and off and the speaker clicked, alert slider
++ * or not. The manager (POWER) still follows DAPM.
++ */
++static int tfa9874_mute_stream(struct snd_soc_dai *dai, int mute, int stream)
++{
++	struct regmap *regmap = dev_get_regmap(dai->component->dev, NULL);
++	unsigned int status = 0, clks = 0;
++
++	if (mute)
++		return regmap_clear_bits(regmap, TFA9874_SYS_CTRL, TFA9874_SYS_CTRL_AMPE);
++
++	regmap_set_bits(regmap, TFA9874_SYS_CTRL, TFA9874_SYS_CTRL_AMPE);
++
++	/* Let the state machine reach "operating" before looking at alarms */
++	usleep_range(10000, 20000);
++	regmap_read(regmap, TFA9874_STATUS, &status);
++	regmap_read(regmap, TFA9874_STATUS_CLK, &clks);
++
++	if ((status & TFA9874_STATUS_CHECK_MASK) !=
++	    (TFA9874_STATUS_NORMAL & TFA9874_STATUS_CHECK_MASK))
++		dev_warn(dai->dev, "alarm: status %#06x (expected %#06x) clk %#06x\n",
++			 status, TFA9874_STATUS_NORMAL, clks);
++	else
++		dev_dbg(dai->dev, "status %#06x clk %#06x\n", status, clks);
++
++	return 0;
++}
++
+ static const struct snd_soc_dai_ops tfa9874_dai_ops = {
+-	.set_fmt	= tfa9874_dai_set_fmt,
+-	.hw_params	= tfa9874_dai_hw_params,
++	.set_fmt		= tfa9874_dai_set_fmt,
++	.hw_params		= tfa9874_dai_hw_params,
++	.mute_stream		= tfa9874_mute_stream,
++	.no_capture_mute	= 1,
++	.mute_unmute_on_trigger	= 1,
+ };
+ 
+ static struct snd_soc_dai_driver tfa9874_dai = {
+@@ -246,37 +281,11 @@ static int tfa9874_power_event(struct snd_soc_dapm_widget *w,
+ 	return 0;
+ }
+ 
+-static int tfa9874_amp_event(struct snd_soc_dapm_widget *w,
+-			     struct snd_kcontrol *kcontrol, int event)
+-{
+-	struct snd_soc_component *component = snd_soc_dapm_to_component(w->dapm);
+-	struct regmap *regmap = dev_get_regmap(component->dev, NULL);
+-	unsigned int status = 0, clks = 0;
+-
+-	if (event != SND_SOC_DAPM_POST_PMU)
+-		return 0;
+-
+-	/* Let the state machine reach "operating" before looking at alarms */
+-	usleep_range(10000, 20000);
+-	regmap_read(regmap, TFA9874_STATUS, &status);
+-	regmap_read(regmap, TFA9874_STATUS_CLK, &clks);
+-
+-	if ((status & TFA9874_STATUS_CHECK_MASK) !=
+-	    (TFA9874_STATUS_NORMAL & TFA9874_STATUS_CHECK_MASK))
+-		dev_warn(component->dev, "alarm: status %#06x (expected %#06x) clk %#06x\n",
+-			 status, TFA9874_STATUS_NORMAL, clks);
+-	else
+-		dev_dbg(component->dev, "status %#06x clk %#06x\n", status, clks);
+-
+-	return 0;
+-}
+-
+ static const struct snd_soc_dapm_widget tfa9874_dapm_widgets[] = {
+ 	SND_SOC_DAPM_AIF_IN("AIFIN", "HiFi Playback", 0, SND_SOC_NOPM, 0, 0),
+ 	SND_SOC_DAPM_SUPPLY("POWER", SND_SOC_NOPM, 0, 0, tfa9874_power_event,
+ 			    SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMD),
+-	SND_SOC_DAPM_OUT_DRV_E("AMPE", TFA9874_SYS_CTRL, 3, 0, NULL, 0,
+-			       tfa9874_amp_event, SND_SOC_DAPM_POST_PMU),
++	SND_SOC_DAPM_OUT_DRV("AMPE", SND_SOC_NOPM, 0, 0, NULL, 0),
+ 	SND_SOC_DAPM_OUTPUT("OUT"),
+ };
+ 
+-- 
+2.53.0
+
