@@ -1,0 +1,64 @@
+From a1132b5c1cad2b55411e3490cced33bc2f41754f Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Wed, 2 Dec 2026 08:58:37 +0000
+Subject: [PATCH] NFC: nxp-nci: activate the proprietary extensions after init
+
+NXP's stack sends the proprietary activation command (2F 02) after
+CORE_INIT. Without it the OnePlus Nord's PN553 accepts RF_DISCOVER but
+never polls: CLK_REQ stays low and no tag is ever found.
+---
+ drivers/nfc/nxp-nci/core.c | 33 +++++++++++++++++++++++++++++++++
+ 1 file changed, 33 insertions(+)
+
+diff --git a/drivers/nfc/nxp-nci/core.c b/drivers/nfc/nxp-nci/core.c
+index 448e5a4e7..bb9315d23 100644
+--- a/drivers/nfc/nxp-nci/core.c
++++ b/drivers/nfc/nxp-nci/core.c
+@@ -123,11 +123,44 @@ static const struct nci_driver_ops nxp_nci_core_ops[] = {
+ 	},
+ };
+ 
++/*
++ * NXP's own stack sends the proprietary extension activation (2F 02) after
++ * CORE_INIT; without it a PN553 accepts RF_DISCOVER but never starts polling
++ * (no CLK_REQ, no RF field). It changes no persistent configuration.
++ */
++#define NXP_NCI_PROP_ACT_OID	0x02
++
++static int nxp_nci_prop_act_rsp(struct nci_dev *ndev, struct sk_buff *skb)
++{
++	nci_req_complete(ndev, skb->len ? skb->data[0] : NCI_STATUS_SYNTAX_ERROR);
++	return 0;
++}
++
++static const struct nci_driver_ops nxp_nci_prop_ops[] = {
++	{
++		.opcode = nci_opcode_pack(NCI_GID_PROPRIETARY, NXP_NCI_PROP_ACT_OID),
++		.rsp = nxp_nci_prop_act_rsp,
++	},
++};
++
++static int nxp_nci_post_setup(struct nci_dev *ndev)
++{
++	int r = nci_prop_cmd(ndev, NXP_NCI_PROP_ACT_OID, 0, NULL);
++
++	if (r)
++		nfc_err(&ndev->nfc_dev->dev,
++			 "proprietary extension activation failed: %d\n", r);
++	return 0;
++}
++
+ static const struct nci_ops nxp_nci_ops = {
+ 	.open = nxp_nci_open,
+ 	.close = nxp_nci_close,
+ 	.send = nxp_nci_send,
+ 	.fw_download = nxp_nci_fw_download,
++	.post_setup = nxp_nci_post_setup,
++	.prop_ops = nxp_nci_prop_ops,
++	.n_prop_ops = ARRAY_SIZE(nxp_nci_prop_ops),
+ 	.core_ops = nxp_nci_core_ops,
+ 	.n_core_ops = ARRAY_SIZE(nxp_nci_core_ops),
+ };
+-- 
+2.53.0
+
