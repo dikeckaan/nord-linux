@@ -6,6 +6,22 @@ local_svcs() { qrtr-lookup 2>/dev/null | awk '$4 == 1 && ($1 == 14 || $1 == 4096
 i=0; while [ $i -lt 30 ] && [ "$(local_svcs)" -lt 3 ]; do sleep 1; i=$((i+1)); done
 echo "nord-modem: $(local_svcs)/3 local QRTR services after ${i}s"
 rproc() { for r in /sys/class/remoteproc/remoteproc*; do [ "$(cat $r/name)" = "$1" ] && echo $r; done; }
+# Wi-Fi runs inside the modem. ath10k_snoc neither survives the modem going away (the SoC hung, or
+# the firmware stayed unreachable: "failed to connect htt") nor a probe while its own QMI handshake
+# with the restarted firmware is under way ("host capability request rejected"). So take the driver
+# off before the modem stops and probe it once more after the modem is fully up.
+ATH=/sys/bus/platform/drivers/ath10k_snoc
+wifi_off() {
+	nmcli device set wlan0 managed no 2>/dev/null
+	[ -e $ATH/18800000.wifi ] && echo 18800000.wifi > $ATH/unbind
+	sleep 1
+}
+wifi_back() {
+	sleep 10
+	[ -e $ATH/18800000.wifi ] || echo 18800000.wifi > $ATH/bind
+	i=0; while [ $i -lt 30 ] && [ ! -e /sys/class/net/wlan0 ]; do sleep 1; i=$((i+1)); done
+	sleep 3; nmcli device set wlan0 managed yes 2>/dev/null
+}
 uim_up() { qrtr-lookup 2>/dev/null | grep -qE "^ +11 +1 +0 +0 "; }
 A=$(rproc adsp); M=$(rproc modem)
 # The modem's first boot after power-on often stalls before it asks for anything (cause unknown) and
@@ -26,13 +42,13 @@ for try in $(seq 1 12); do
 	# Wi-Fi (WCN3990) runs inside the modem: on a graceful modem stop ath10k_snoc keeps the interface up
 	# and does not recover, and the bus locks up when the modem comes back (seen 2026-12-02 over
 	# netconsole). Take Wi-Fi down first if it is there.
-	if ip link show wlan0 2>/dev/null | grep -q "state UP"; then
-		wifi_was_up=1; nmcli device set wlan0 managed no 2>/dev/null; ip link set wlan0 down 2>/dev/null; sleep 2
+	if [ -e $ATH/18800000.wifi ]; then
+		wifi_was_up=1; wifi_off
 	fi
 	echo stop > $M/state; sleep 1
 done
 [ -n "$A" ] && [ "$(cat $A/state)" != running ] && echo start > $A/state
-[ -n "$wifi_was_up" ] && nmcli device set wlan0 managed yes 2>/dev/null
+[ -n "$wifi_was_up" ] && wifi_back
 /usr/local/sbin/nord-sim
 # After a modem restart ModemManager keeps the state it saw while the modem was down
 # ("sim-missing"): make it probe the modem again. Only if it is already running.
