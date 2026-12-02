@@ -25,6 +25,7 @@ Mainline Linux (7.3) and Ubuntu 26.04 with the Phosh mobile shell on the **OnePl
 | Sensors: accelerometer, light, proximity, compass (Qualcomm Sensor Core via hexagonrpcd + libssc) | work; auto-rotate works |
 | NFC (NXP PN553, nxp-nci) | detects tags (kernel NFC; Ubuntu has no neard) |
 | Speaker (TFA9874) | works |
+| Microphones (digital mics, captured through the LPASS VA macro) | work; PipeWire "Internal Microphone" (gain not tuned yet) |
 | Vibration (AW8697), alert slider, volume keys | work |
 | Battery gauge and charging | works |
 | Modem firmware crash recovery | the modem restarts by itself (~7 s), Wi-Fi reconnects (patch 0017, `nord-modem-guard`) |
@@ -35,7 +36,8 @@ Mainline Linux (7.3) and Ubuntu 26.04 with the Phosh mobile shell on the **OnePl
 
 | Area | Status |
 |---|---|
-| Earpiece, microphones, call audio (WCD9380 over SoundWire) | codec probes, audio does not flow |
+| Earpiece (WCD9380 EAR over SoundWire) | the amplifier powers up and the SoundWire data now arrives (patch 0019), but the signal is silent |
+| Call audio | needs voice support for the modem DSP (q6voice), which mainline does not have |
 | Cameras | camss probes; the PM8008 camera PMIC does not come up under Linux, and there are no mainline drivers for the IMX586 / IMX616 sensors |
 | Fingerprint (Goodix, behind TrustZone) | not possible on mainline: the sensor is only reachable from a QSEE trusted app |
 | Suspend (s2idle) | disabled: a GPU job submitted while tasks freeze hangs the GPU |
