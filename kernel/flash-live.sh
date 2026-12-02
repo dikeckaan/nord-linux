@@ -10,7 +10,7 @@ grep -q '^PARTNAME=boot_a\$' /sys/class/block/\${D##*/}/uevent || { echo 'boot_a
 [ \"\$(sha256sum /tmp/b.img | cut -c1-64)\" = '$H' ] || { echo 'copy corrupted'; exit 8; }
 dd if=/tmp/b.img of=\$D bs=1M conv=fsync 2>/dev/null
 [ \"\$(head -c $S \$D | sha256sum | cut -c1-64)\" = '$H' ] || { echo 'readback mismatch'; exit 7; }
-echo FLASH_OK; sync; (sleep 1; reboot -f) >/dev/null 2>&1 &"
+echo FLASH_OK; sync; (sleep 1; reboot -f) >/dev/null 2>&1 & (sleep 12; echo 1 > /proc/sys/kernel/sysrq; echo b > /proc/sysrq-trigger) >/dev/null 2>&1 &"
 sleep 12
 for i in $(seq 1 45); do ping -c1 -t1 172.16.42.1 >/dev/null 2>&1 && { echo "back up"; exit 0; }; sleep 2; done
 echo "no USB network after reboot"; exit 1
