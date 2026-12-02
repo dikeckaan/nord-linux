@@ -1,0 +1,4 @@
+# Do not auto-suspend (see /etc/systemd/sleep.conf.d/10-nord-nosuspend.conf)
+[org/gnome/settings-daemon/plugins/power]
+sleep-inactive-ac-type='nothing'
+sleep-inactive-battery-type='nothing'

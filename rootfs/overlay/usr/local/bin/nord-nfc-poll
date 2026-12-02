@@ -1,0 +1,146 @@
+#!/usr/bin/python3
+"""Poll the kernel NFC device (nfc0) for a tag and print what was found.
+
+Ubuntu has no neard, so this talks to the kernel's generic netlink "nfc" family directly:
+power the device up, start initiator polling for every protocol, wait for the targets-found
+event and print each target's protocols and UID.
+Usage: nord-nfc-poll [seconds]
+"""
+import os
+import socket
+import struct
+import sys
+
+NETLINK_GENERIC = 16
+SOL_NETLINK = 270
+NETLINK_ADD_MEMBERSHIP = 1
+GENL_ID_CTRL = 0x10
+CTRL_CMD_GETFAMILY = 3
+CTRL_ATTR_FAMILY_ID = 1
+CTRL_ATTR_FAMILY_NAME = 2
+CTRL_ATTR_MCAST_GROUPS = 7
+CTRL_ATTR_MCAST_GRP_NAME = 1
+CTRL_ATTR_MCAST_GRP_ID = 2
+NLM_F_REQUEST = 1
+NLM_F_ACK = 4
+NLM_F_DUMP = 0x300
+NLMSG_ERROR = 2
+NLMSG_DONE = 3
+
+NFC_CMD_DEV_UP = 2
+NFC_CMD_START_POLL = 6
+NFC_CMD_STOP_POLL = 7
+NFC_CMD_GET_TARGET = 8
+NFC_EVENT_TARGETS_FOUND = 9
+NFC_ATTR_DEVICE_INDEX = 1
+NFC_ATTR_PROTOCOLS = 3
+NFC_ATTR_TARGET_INDEX = 4
+NFC_ATTR_TARGET_SENS_RES = 5
+NFC_ATTR_TARGET_SEL_RES = 6
+NFC_ATTR_TARGET_NFCID1 = 7
+NFC_ATTR_IM_PROTOCOLS = 13
+PROTOCOLS = {1: "Jewel", 2: "MIFARE", 3: "FeliCa", 4: "ISO14443-A", 5: "NFC-DEP",
+             6: "ISO14443-B", 7: "ISO15693"}
+
+
+def attr(t, payload):
+    a = struct.pack("<HH", 4 + len(payload), t) + payload
+    return a + b"\0" * ((4 - len(a) % 4) % 4)
+
+
+def parse_attrs(data):
+    out, i = {}, 0
+    while i + 4 <= len(data):
+        ln, t = struct.unpack_from("<HH", data, i)
+        if ln < 4:
+            break
+        out[t & 0x3FFF] = data[i + 4:i + ln]
+        i += (ln + 3) & ~3
+    return out
+
+
+class Genl:
+    def __init__(self):
+        self.s = socket.socket(socket.AF_NETLINK, socket.SOCK_RAW, NETLINK_GENERIC)
+        self.s.bind((0, 0))
+        self.seq = 0
+
+    def send(self, family, cmd, attrs=b"", flags=NLM_F_REQUEST | NLM_F_ACK):
+        self.seq += 1
+        body = struct.pack("<BBH", cmd, 1, 0) + attrs
+        self.s.send(struct.pack("<IHHII", 16 + len(body), family, flags, self.seq, 0) + body)
+        return self.seq
+
+    def recv(self):
+        data = self.s.recv(65536)
+        msgs, i = [], 0
+        while i + 16 <= len(data):
+            ln, typ, _flags, seq, _pid = struct.unpack_from("<IHHII", data, i)
+            msgs.append((typ, seq, data[i + 16:i + ln]))
+            i += (ln + 3) & ~3
+        return msgs
+
+    def request(self, family, cmd, attrs=b"", dump=False):
+        seq = self.send(family, cmd, attrs, NLM_F_REQUEST | (NLM_F_DUMP if dump else NLM_F_ACK))
+        replies = []
+        while True:
+            for typ, rseq, payload in self.recv():
+                if rseq != seq:
+                    continue
+                if typ == NLMSG_ERROR:
+                    (err,) = struct.unpack_from("<i", payload)
+                    if err:
+                        raise OSError(-err, os.strerror(-err))
+                    return replies
+                if typ == NLMSG_DONE:
+                    return replies
+                replies.append(parse_attrs(payload[4:]))
+                if not dump:
+                    return replies
+
+
+def main():
+    timeout = float(sys.argv[1]) if len(sys.argv) > 1 else 30
+    g = Genl()
+    fam = g.request(GENL_ID_CTRL, CTRL_CMD_GETFAMILY, attr(CTRL_ATTR_FAMILY_NAME, b"nfc\0"))[0]
+    family = struct.unpack("<H", fam[CTRL_ATTR_FAMILY_ID][:2])[0]
+    groups = parse_attrs(fam[CTRL_ATTR_MCAST_GROUPS])
+    for grp in groups.values():
+        ga = parse_attrs(grp)
+        if ga.get(CTRL_ATTR_MCAST_GRP_NAME, b"").rstrip(b"\0") == b"events":
+            gid = struct.unpack("<I", ga[CTRL_ATTR_MCAST_GRP_ID])[0]
+            g.s.setsockopt(SOL_NETLINK, NETLINK_ADD_MEMBERSHIP, gid)
+
+    dev = attr(NFC_ATTR_DEVICE_INDEX, struct.pack("<I", 0))
+    try:
+        g.request(family, NFC_CMD_DEV_UP, dev)
+    except OSError as e:
+        if e.errno != 114:  # EALREADY: already up
+            raise
+    mask = sum(1 << p for p in PROTOCOLS)
+    g.request(family, NFC_CMD_START_POLL, dev + attr(NFC_ATTR_IM_PROTOCOLS, struct.pack("<I", mask)))
+    print(f"nfc0: polling for {timeout:.0f} s, hold a tag to the back of the phone", flush=True)
+
+    g.s.settimeout(timeout)
+    try:
+        while True:
+            for typ, _seq, payload in g.recv():
+                if typ == family and payload[0] == NFC_EVENT_TARGETS_FOUND:
+                    for t in g.request(family, NFC_CMD_GET_TARGET, dev, dump=True):
+                        protos = struct.unpack("<I", t.get(NFC_ATTR_PROTOCOLS, b"\0\0\0\0"))[0]
+                        names = [n for p, n in PROTOCOLS.items() if protos & (1 << p)]
+                        uid = t.get(NFC_ATTR_TARGET_NFCID1, b"").hex(":")
+                        print(f"tag found: protocols {', '.join(names) or hex(protos)}"
+                              f"{', UID ' + uid if uid else ''}", flush=True)
+                    return 0
+    except socket.timeout:
+        print("no tag found", flush=True)
+        try:
+            g.request(family, NFC_CMD_STOP_POLL, dev)
+        except OSError:
+            pass
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
