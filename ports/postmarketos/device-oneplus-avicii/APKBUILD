@@ -61,7 +61,7 @@ source="
 	usr_lib_udev_rules.d_70-nord-dma-heap.rules
 	usr_lib_udev_rules.d_72-nord-feedback.rules
 	usr_lib_udev_rules.d_81-nord-sensors.rules
-	usr_share_gmobile_display-panels_oneplus,avicii.json
+	usr_share_gmobile_display-panels_oneplus-avicii.json
 	usr_share_dbus-1_services_org.mobian_project.CallAudio.service
 	usr_lib_environment.d_90-libcamera.conf
 "

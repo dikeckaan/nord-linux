@@ -31,6 +31,6 @@
 644 usr_lib_udev_rules.d_70-nord-dma-heap.rules usr/lib/udev/rules.d/70-nord-dma-heap.rules
 644 usr_lib_udev_rules.d_72-nord-feedback.rules usr/lib/udev/rules.d/72-nord-feedback.rules
 644 usr_lib_udev_rules.d_81-nord-sensors.rules usr/lib/udev/rules.d/81-nord-sensors.rules
-644 usr_share_gmobile_display-panels_oneplus,avicii.json usr/share/gmobile/display-panels/oneplus,avicii.json
+644 usr_share_gmobile_display-panels_oneplus-avicii.json usr/share/gmobile/display-panels/oneplus,avicii.json
 644 usr_share_dbus-1_services_org.mobian_project.CallAudio.service usr/share/dbus-1/services/org.mobian_project.CallAudio.service
 644 usr_lib_environment.d_90-libcamera.conf usr/lib/environment.d/90-libcamera.conf

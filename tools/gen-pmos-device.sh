@@ -44,7 +44,7 @@ mkdir -p "$D"
 [ -f "$D/files.list" ] && while read -r _ old _; do rm -f "${D:?}/$old"; done < "$D/files.list"
 list=""
 for f in $FILES; do
-	t=$(dest "$f"); flat=$(echo "$t" | tr '/' '_')
+	t=$(dest "$f"); flat=$(echo "$t" | tr '/,' '_-')
 	sed -e 's|/usr/local/sbin|/usr/sbin|g; s|/usr/local/bin|/usr/bin|g; s|/usr/local/lib|/usr/lib|g; s|/usr/local/share|/usr/share|g' \
 		"$O/$f" > "$D/$flat"
 	mode=644; [ -x "$O/$f" ] && mode=755

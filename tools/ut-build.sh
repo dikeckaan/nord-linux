@@ -31,8 +31,19 @@ mkfs.ext4 -q -L ubuntu-touch /w/ubuntu-touch.img
 mount -o loop /w/ubuntu-touch.img /dst
 rsync -aHAX /src/ /dst/
 umount /src; rm -f /w/src.img
-# kernel modules
+# kernel modules (only ours: the PDK's generic kernel is for the VM)
+rm -rf /dst/usr/lib/modules/*-nord
 tar -C /dst -xzf /r/kernel/out/modules.tar.gz
+# What the PDK (a VM image) lacks on the phone: the Qualcomm modem daemons (Wi-Fi runs in the
+# modem), ModemManager, Mir's KMS platform; and libhybris must not be the EGL vendor (no Android
+# drivers here, Mesa's freedreno drives the Adreno 620).
+for m in proc sys dev dev/pts; do mount --bind /$m /dst/$m; done
+mv /dst/etc/resolv.conf /dst/etc/resolv.conf.ut; cp /etc/resolv.conf /dst/etc/resolv.conf
+chroot /dst sh -c "DEBIAN_FRONTEND=noninteractive apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y --no-install-recommends rmtfs tqftpserv protection-domain-mapper qrtr-tools modemmanager libqmi-utils hexagonrpcd mir-platform-graphics-gbm-kms23 >/dev/null"
+chroot /dst dpkg-divert --local --rename --divert /usr/share/glvnd/egl_vendor.d/10_libhybris.json.nord-disabled --add /usr/share/glvnd/egl_vendor.d/10_libhybris.json
+chroot /dst systemctl enable rmtfs tqftpserv pd-mapper qrtr-ns ModemManager ssh >/dev/null 2>&1 || true
+rm -f /dst/etc/resolv.conf; mv /dst/etc/resolv.conf.ut /dst/etc/resolv.conf
+for m in dev/pts dev sys proc; do umount /dst/$m; done
 # device services and settings from the Ubuntu image (same release, same paths)
 O=/r/rootfs/overlay
 for f in usr/local/sbin/nord-firmware usr/local/sbin/nord-modem usr/local/sbin/nord-modem-guard \
@@ -56,13 +67,14 @@ echo nord-ut > /dst/etc/hostname
 # Wi-Fi from the system on nordroot, SSH for root with the developer's key
 cat > /dst/usr/local/sbin/nord-ut-setup <<'S'
 #!/bin/sh
-# Copy the Wi-Fi connections of the system on nordroot (mounted at /nordroot by the initramfs).
-mkdir -p /etc/NetworkManager/system-connections
-for f in /nordroot/etc/NetworkManager/system-connections/*.nmconnection; do
+# Wi-Fi of the system on nordroot (mounted at /nordroot by the initramfs): Ubuntu keeps its
+# NetworkManager connections as netplan files; NetworkManager reads what netplan generates.
+mkdir -p /etc/netplan
+for f in /nordroot/etc/netplan/*.yaml; do
 	[ -e "$f" ] || continue
-	grep -q "type=wifi" "$f" || continue
-	install -m600 "$f" /etc/NetworkManager/system-connections/
+	install -m600 "$f" /etc/netplan/
 done
+netplan generate || true
 S
 chmod 755 /dst/usr/local/sbin/nord-ut-setup
 cat > /dst/etc/systemd/system/nord-ut-setup.service <<'S'

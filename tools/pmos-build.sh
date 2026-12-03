@@ -43,7 +43,7 @@ chown -R pmos /home/pmos/.config
 [ -s /work/pmb/version ] || { echo 8 > /work/pmb/version; chown pmos /work/pmb/version; }
 P="pmbootstrap -y"
 su pmos -c "$P checksum linux-postmarketos-qcom-sm7250 && $P checksum device-oneplus-avicii"
-su pmos -c "$P kconfig check --community linux-postmarketos-qcom-sm7250" 2>&1 | tail -60 > /out/kconfig-check.txt || true
+su pmos -c "$P kconfig check linux-postmarketos-qcom-sm7250" 2>&1 | tail -60 > /out/kconfig-check.txt || true
 su pmos -c "$P build --arch aarch64 linux-postmarketos-qcom-sm7250"
 su pmos -c "$P build --arch aarch64 device-oneplus-avicii"
 su pmos -c "$P install --password 147147 --no-fde"

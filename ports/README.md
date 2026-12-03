@@ -52,3 +52,26 @@ once when `/var/lib/nord/boot-once` names it, e.g.
 
 and the image reboots back to nordroot after 20 minutes unless `/nordroot/var/lib/nord/ut-keep`
 exists. The Ubuntu system's filesystem is at `/nordroot` there.
+
+### State (2026-12-03, PDK `main` build of 2026-11-30, kernel 7.4-rc5)
+
+Booted on the phone from the image:
+
+- works: kernel, our firmware and modem services, the modem (up on the first try), Wi-Fi
+  (from Ubuntu's netplan files), SSH, ModemManager; the system compositor
+  (lomiri-system-compositor, Mir 1.8 with mesa-kms) runs on the Adreno 620 with Mesa freedreno
+  (`GL renderer: FD620`, OpenGL ES 3.2).
+- does not work: Lomiri. It runs as a Wayland client of the system compositor
+  (`MIR_SERVER_WAYLAND_HOST=/run/wayland-syscomp`), and Mesa's Wayland EGL platform cannot start on
+  that connection (`Failed to initialise EGLDisplay: EGL_NOT_INITIALIZED`): the system compositor
+  logs `No EGL_WL_bind_wayland_display support` (Mesa 26.2 does not offer it on this display) and
+  Mir 1.8 has no `linux-dmabuf`, the other way a Mesa client shares buffers. On Halium devices the
+  Android EGL takes this path instead, so this affects the mainline (Mesa) devices of 26.04, the
+  PinePhone included. This is to be raised with UBports: either the system compositor gains
+  `linux-dmabuf`, or mainline devices run Lomiri on KMS directly without a system compositor.
+
+What the image needed on top of the PDK rootfs (all in `tools/ut-build.sh`): our modules, the
+Qualcomm modem daemons and ModemManager, Mir's `gbm-kms` platform, libhybris taken out of the EGL
+vendors (it is listed before Mesa), Wi-Fi from netplan, SSH. A device file for
+`/etc/deviceinfo/devices` (grid unit, orientation, "phone") is still to be written: without it the
+image calls itself a VM.
