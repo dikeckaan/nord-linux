@@ -1,0 +1,13 @@
+[Unit]
+Description=Nord: camera sensor settings from the vendor partition
+# needs only the root filesystem; probes the sensors that were waiting for their settings
+After=local-fs.target systemd-udev-settle.service
+ConditionPathExists=/dev/disk/by-partlabel/super
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/nord-camera-fw
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

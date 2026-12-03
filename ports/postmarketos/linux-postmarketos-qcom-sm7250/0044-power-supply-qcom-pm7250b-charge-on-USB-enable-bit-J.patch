@@ -1,0 +1,160 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Thu, 3 Dec 2026 07:30:00 +0300
+Subject: [PATCH] power: supply: qcom-pm7250b: charge on USB (enable bit,
+ JEITA)
+
+Two things kept the battery from charging on USB:
+
+The charge enable command bit comes up cleared after a reboot and the
+driver left it so, while charge_behaviour said "auto". Set it at probe.
+
+With it set, the battery still drained at about 130 mA and the USB input
+current fell to almost nothing: the PMIC's own thermistor reading puts
+the battery in the JEITA cold soft zone at room temperature (gauge: 25
+C), and the cold compensation (500 mA) takes all of the 500 mA fast
+charge current. With inhibit-charge the system ran from USB and the
+battery current was 0. The vendor kernel turns the hardware soft
+compensation off as well (smblib_disable_hw_jeita()) and does JEITA in
+software; do the same, keep the hard limits, and stop charging when the
+fuel gauge reads below 0 C or above 45 C (2 C hysteresis).
+---
+ drivers/power/supply/qcom_pm7250b_charger.c | 72 +++++++++++++++++++--
+ 1 file changed, 68 insertions(+), 4 deletions(-)
+
+diff --git a/drivers/power/supply/qcom_pm7250b_charger.c b/drivers/power/supply/qcom_pm7250b_charger.c
+index 480aa56f9..fdef3e30b 100644
+--- a/drivers/power/supply/qcom_pm7250b_charger.c
++++ b/drivers/power/supply/qcom_pm7250b_charger.c
+@@ -5,8 +5,9 @@
+  * Exposes the state of the SMB5 charger block and lets userspace stop and
+  * resume battery charging through the charge_behaviour property
+  * ("auto" / "inhibit-charge"), so a USB powered device can run in bypass
+- * mode. The only register this driver ever writes is the charge enable
+- * command bit. No current, voltage or input suspend register is touched.
++ * mode. Besides the charge enable command bit, the driver only clears the
++ * hardware JEITA soft-limit compensation at probe (see below). No current,
++ * voltage or input suspend register is touched.
+  *
+  * If the device tree names a fuel gauge in "power-supplies", the driver also
+  * implements a laptop style charge limit (charge_control_start_threshold and
+@@ -18,6 +19,7 @@
+ 
+ #include <linux/bits.h>
+ #include <linux/bitfield.h>
++#include <linux/math.h>
+ #include <linux/devm-helpers.h>
+ #include <linux/mod_devicetable.h>
+ #include <linux/module.h>
+@@ -42,6 +44,8 @@
+ #define CHARGING_ENABLE_CMD		0x42
+ #define  CHARGING_ENABLE_CMD_BIT	BIT(0)
+ #define CHGR_CFG2			0x51
++#define JEITA_EN_CFG			0x90
++#define  JEITA_EN_SOFT_MASK		GENMASK(3, 0)	/* FCV/CCC hot/cold */
+ #define  CHG_EN_SRC_BIT			BIT(7)
+ #define  CHG_EN_POLARITY_BIT		BIT(6)
+ 
+@@ -56,6 +60,10 @@
+ 
+ #define CHG_LIMIT_POLL_MS		20000
+ #define CHG_LIMIT_AUTO_HYST		5	/* resume this far below the end threshold */
++/* Software temperature guard from the fuel gauge, tenths of a degree C */
++#define CHG_TEMP_MIN			0
++#define CHG_TEMP_MAX			450
++#define CHG_TEMP_HYST			20
+ 
+ struct pm7250b_chg {
+ 	struct device *dev;
+@@ -66,6 +74,7 @@ struct pm7250b_chg {
+ 	struct mutex lock;	/* protects the fields below and the enable bit */
+ 	bool user_inhibit;	/* userspace asked for inhibit-charge */
+ 	bool limit_hold;	/* charge limit reached */
++	bool temp_hold;		/* battery outside the charging temperature range */
+ 	u8 start_thr;		/* 0 = end threshold minus CHG_LIMIT_AUTO_HYST */
+ 	u8 end_thr;
+ 	u32 base;
+@@ -199,7 +208,7 @@ static int pm7250b_chg_start_thr(struct pm7250b_chg *chg)
+ /* Write the enable bit from the user and charge limit state, lock held */
+ static int pm7250b_chg_apply(struct pm7250b_chg *chg)
+ {
+-	bool inhibit = chg->user_inhibit || chg->limit_hold;
++	bool inhibit = chg->user_inhibit || chg->limit_hold || chg->temp_hold;
+ 	int ret;
+ 
+ 	if (!chg->sw_ctrl)
+@@ -217,8 +226,32 @@ static int pm7250b_chg_apply(struct pm7250b_chg *chg)
+ /* Update the charge limit state from the gauge, lock held */
+ static void pm7250b_chg_limit_eval(struct pm7250b_chg *chg)
+ {
+-	union power_supply_propval cap;
++	union power_supply_propval cap, temp;
+ 	bool hold = chg->limit_hold;
++	bool thold = chg->temp_hold;
++
++	/*
++	 * The hardware JEITA soft limits are off (see probe), so keep the
++	 * battery out of charging when the gauge says it is too cold or too
++	 * hot, like the vendor's software JEITA does. The PMIC's hard limits
++	 * stay on as the last line.
++	 */
++	if (chg->gauge &&
++	    !power_supply_get_property(chg->gauge, POWER_SUPPLY_PROP_TEMP, &temp)) {
++		if (temp.intval < CHG_TEMP_MIN || temp.intval > CHG_TEMP_MAX)
++			thold = true;
++		else if (temp.intval >= CHG_TEMP_MIN + CHG_TEMP_HYST &&
++			 temp.intval <= CHG_TEMP_MAX - CHG_TEMP_HYST)
++			thold = false;
++	}
++
++	if (thold != chg->temp_hold) {
++		chg->temp_hold = thold;
++		dev_info(chg->dev, "battery temperature %d.%d C, charging %s\n",
++			 temp.intval / 10, abs(temp.intval % 10),
++			 thold ? "stopped" : "resumed");
++		pm7250b_chg_apply(chg);
++	}
+ 
+ 	if (chg->end_thr >= 100 || !chg->gauge ||
+ 	    power_supply_get_property(chg->gauge, POWER_SUPPLY_PROP_CAPACITY,
+@@ -423,6 +456,37 @@ static int pm7250b_chg_probe(struct platform_device *pdev)
+ 		 chg->sw_ctrl ? "charge control via command bit (active high)" :
+ 				"pin controlled, charge control disabled");
+ 
++	/*
++	 * The enable bit survives a warm reboot: an inhibit-charge left by the
++	 * previous kernel (or the bootloader) would otherwise keep the battery
++	 * from charging with nothing in userspace knowing about it. Start
++	 * from "auto", which is what charge_behaviour reports to userspace.
++	 */
++	if (chg->sw_ctrl && !(cmd & CHARGING_ENABLE_CMD_BIT)) {
++		ret = regmap_set_bits(chg->regmap,
++				      chg->base + CHARGING_ENABLE_CMD,
++				      CHARGING_ENABLE_CMD_BIT);
++		if (ret)
++			return dev_err_probe(dev, ret, "cannot enable charging\n");
++		dev_info(dev, "charging was left inhibited, enabled\n");
++	}
++
++	/*
++	 * The PMIC's own battery thermistor reading puts the battery in the
++	 * JEITA cold soft zone at room temperature, and the cold compensation
++	 * (500 mA) takes all of the 500 mA fast charge current: charging
++	 * "enabled" then stopped the buck from feeding the system, and the
++	 * battery drained at about 130 mA on USB. The vendor kernel turns
++	 * the soft compensation off too (smblib_disable_hw_jeita()) and does
++	 * JEITA in software; the hard limits are kept.
++	 */
++	if (chg->sw_ctrl) {
++		ret = regmap_clear_bits(chg->regmap, chg->base + JEITA_EN_CFG,
++					JEITA_EN_SOFT_MASK);
++		if (ret)
++			return dev_err_probe(dev, ret, "cannot configure JEITA\n");
++	}
++
+ 	if (chg->sw_ctrl && device_property_present(dev, "power-supplies")) {
+ 		chg->gauge = devm_power_supply_get_by_reference(dev, "power-supplies");
+ 		if (IS_ERR(chg->gauge))
+-- 
+2.53.0
+

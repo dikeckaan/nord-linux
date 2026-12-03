@@ -1,0 +1,72 @@
+#!/bin/sh
+# Start the modem and ADSP remote processors (auto_boot is off: their firmware is not in the initramfs).
+# The modem asks rmtfs (14), tqftpserv (4096) and pd-mapper (64) for its files and domains right
+# after it boots: wait until they have published themselves on QRTR (systemd's "started" is early).
+local_svcs() { qrtr-lookup 2>/dev/null | awk '$4 == 1 && ($1 == 14 || $1 == 4096 || $1 == 64) { print $1 }' | sort -u | wc -l; }
+i=0; while [ $i -lt 30 ] && [ "$(local_svcs)" -lt 3 ]; do sleep 1; i=$((i+1)); done
+echo "nord-modem: $(local_svcs)/3 local QRTR services after ${i}s"
+rproc() { for r in /sys/class/remoteproc/remoteproc*; do [ "$(cat $r/name)" = "$1" ] && echo $r; done; }
+# Wi-Fi runs inside the modem. ath10k_snoc neither survives the modem going away (the SoC hung, or
+# the firmware stayed unreachable: "failed to connect htt") nor a probe while its own QMI handshake
+# with the restarted firmware is under way ("host capability request rejected"). So take the driver
+# off before the modem stops and probe it once more after the modem is fully up.
+ATH=/sys/bus/platform/drivers/ath10k_snoc
+wifi_off() {
+	nmcli device set wlan0 managed no 2>/dev/null
+	[ -e $ATH/18800000.wifi ] && echo 18800000.wifi > $ATH/unbind
+	sleep 1
+}
+wifi_back() {
+	sleep 10
+	[ -e $ATH/18800000.wifi ] || echo 18800000.wifi > $ATH/bind
+	i=0; while [ $i -lt 30 ] && [ ! -e /sys/class/net/wlan0 ]; do sleep 1; i=$((i+1)); done
+	sleep 3; nmcli device set wlan0 managed yes 2>/dev/null
+}
+uim_up() { qrtr-lookup 2>/dev/null | grep -qE "^ +11 +1 +0 +0 "; }
+A=$(rproc adsp); M=$(rproc modem)
+# The modem's first boot after power-on often stalls before it asks for anything (cause unknown) and
+# its own watchdog would kill it ~65 s later ("DOG detects stalled initialization"). A good boot
+# publishes the UIM service within a few seconds, so give the first boot 8 s and restart it
+# ourselves. Never stop a modem that is still coming up: stopping one about a second after it booted,
+# while IPA was setting up its side, hung the SoC (ramoops of the reboot 33 s into a boot,
+# 2026-12-02). A restarted modem gets 25 s.
+# Stopping a stalled modem once the interconnect providers have forced sync_state hangs the SoC
+# too (2026-12-03: a stop at 25.8 s, and with sync_state at 136 s, the fourth try's stop at ~137 s).
+# The kernel command line delays it to ~316 s (deferred_probe_timeout=300), and no stop is made
+# past SAFE_UNTIL: a modem still stalled then is left to its own watchdog and nord-modem-guard.
+SAFE_UNTIL=290
+# The ADSP (sensors) goes first: it does not need the modem, and the graphical session waits for
+# the sensors (iio-sensor-proxy) so that Phosh sees the accelerometer when it starts.
+[ -n "$A" ] && [ "$(cat $A/state)" != running ] && echo start > $A/state
+wifi_was_up=
+for try in $(seq 1 12); do
+	echo "nord-modem: try $try at $(cut -d" " -f1 /proc/uptime)s, modem $(cat $M/state)"
+	[ "$(cat $M/state)" = running ] || echo start > $M/state
+	wait=8; [ $try -gt 1 ] && wait=25
+	i=0; while [ $i -lt $wait ] && ! uim_up; do sleep 1; i=$((i+1)); done
+	uim_up && { echo "nord-modem: modem up after ${i}s (try $try)"; break; }
+
+	if [ "$(cut -d. -f1 /proc/uptime)" -ge $SAFE_UNTIL ]; then
+		echo "nord-modem: modem stalled (try $try), past ${SAFE_UNTIL}s: not stopping it"
+		break
+	fi
+	echo "nord-modem: modem stalled (try $try at $(cut -d. -f1 /proc/uptime)s), restarting it"
+	# Wi-Fi (WCN3990) runs inside the modem: on a graceful modem stop ath10k_snoc keeps the interface up
+	# and does not recover, and the bus locks up when the modem comes back (seen 2026-12-02 over
+	# netconsole). Take Wi-Fi down first if it is there.
+	if [ -e $ATH/18800000.wifi ]; then
+		wifi_was_up=1; wifi_off
+	fi
+	echo stop > $M/state; sleep 1
+done
+[ -n "$A" ] && [ "$(cat $A/state)" != running ] && echo start > $A/state
+[ -n "$wifi_was_up" ] && wifi_back
+/usr/sbin/nord-sim
+# After a modem restart ModemManager keeps the state it saw while the modem was down
+# ("sim-missing"): make it probe the modem again. Only if it is already running.
+[ "${try:-1}" -gt 1 ] && systemctl try-restart ModemManager
+if [ ! -e /etc/nord/dualsim ]; then
+	p=$(qmicli -d qrtr://0 --uim-get-card-status 2>/dev/null | sed -n "s/.*Primary GW:   slot '\([0-9]\)'.*/\1/p")
+	for s in 1 2; do [ -n "$p" ] && [ "$s" != "$p" ] && qmicli -d qrtr://0 --uim-sim-power-off=$s >/dev/null 2>&1; done
+	echo "nord-modem: primary slot ${p:-none}"
+fi

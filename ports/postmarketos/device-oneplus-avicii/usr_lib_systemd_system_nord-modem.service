@@ -1,0 +1,13 @@
+[Unit]
+Description=Nord: start modem/ADSP and bind the SIM
+After=nord-firmware.service rmtfs.service tqftpserv.service pd-mapper.service
+Wants=rmtfs.service tqftpserv.service pd-mapper.service
+Requires=nord-firmware.service
+Before=ModemManager.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nord-modem
+TimeoutStartSec=900
+[Install]
+WantedBy=multi-user.target

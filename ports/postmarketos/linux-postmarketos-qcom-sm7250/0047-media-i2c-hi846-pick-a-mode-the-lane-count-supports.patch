@@ -1,0 +1,162 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Thu, 3 Dec 2026 08:40:00 +0000
+Subject: [PATCH] media: i2c: hi846: pick a mode the lane count supports
+
+set_fmt checked the lane count against the mode in use before the new
+one was picked, and the default mode (640x480) only has 2-lane
+registers, so every format request on a 4-lane HI846 failed with
+"this mode is not supported for 4 lanes" and libcamera found no valid
+configuration (OnePlus Nord ultrawide). Pick the nearest mode among
+those the lane count supports, in set_fmt (TRY and ACTIVE) and for the
+default mode, and enumerate only those frame sizes.
+---
+ drivers/media/i2c/hi846.c | 92 +++++++++++++++++++++++++++++----------
+ 1 file changed, 68 insertions(+), 24 deletions(-)
+
+diff --git a/drivers/media/i2c/hi846.c b/drivers/media/i2c/hi846.c
+index a3f77b843..bc0049588 100644
+--- a/drivers/media/i2c/hi846.c
++++ b/drivers/media/i2c/hi846.c
+@@ -1197,6 +1197,39 @@ static inline u8 hi846_get_link_freq_index(struct hi846 *hi846)
+ 	return hi846->cur_mode->link_freq_index;
+ }
+ 
++static bool hi846_mode_supported(const struct hi846 *hi846,
++				 const struct hi846_mode *mode)
++{
++	if (hi846->nr_lanes == 2)
++		return mode->reg_list_2lane.num_of_regs;
++
++	return mode->reg_list_4lane.num_of_regs;
++}
++
++/* The supported mode nearest to the requested size, for this lane count */
++static const struct hi846_mode *hi846_find_mode(const struct hi846 *hi846,
++						u32 width, u32 height)
++{
++	const struct hi846_mode *mode, *best = NULL;
++	u32 dist, best_dist = U32_MAX;
++	int i;
++
++	for (i = 0; i < ARRAY_SIZE(supported_modes); i++) {
++		mode = &supported_modes[i];
++		if (!hi846_mode_supported(hi846, mode))
++			continue;
++
++		dist = abs((int)mode->width - (int)width) +
++		       abs((int)mode->height - (int)height);
++		if (dist < best_dist) {
++			best_dist = dist;
++			best = mode;
++		}
++	}
++
++	return best;
++}
++
+ static u64 hi846_get_link_freq(struct hi846 *hi846)
+ {
+ 	u8 index = hi846_get_link_freq_index(hi846);
+@@ -1705,24 +1738,17 @@ static int hi846_set_format(struct v4l2_subdev *sd,
+ 	}
+ 
+ 	if (format->which == V4L2_SUBDEV_FORMAT_TRY) {
++		const struct hi846_mode *mode =
++			hi846_find_mode(hi846, mf->width, mf->height);
++
++		mf->width = mode->width;
++		mf->height = mode->height;
++		mf->code = HI846_MEDIA_BUS_FORMAT;
++		mf->field = V4L2_FIELD_NONE;
+ 		*v4l2_subdev_state_get_format(sd_state, format->pad) = *mf;
+ 		return 0;
+ 	}
+ 
+-	if (hi846->nr_lanes == 2) {
+-		if (!hi846->cur_mode->reg_list_2lane.num_of_regs) {
+-			dev_err(&client->dev,
+-				"this mode is not supported for 2 lanes\n");
+-			return -EINVAL;
+-		}
+-	} else {
+-		if (!hi846->cur_mode->reg_list_4lane.num_of_regs) {
+-			dev_err(&client->dev,
+-				"this mode is not supported for 4 lanes\n");
+-			return -EINVAL;
+-		}
+-	}
+-
+ 	mutex_lock(&hi846->mutex);
+ 
+ 	if (hi846->streaming) {
+@@ -1732,10 +1758,12 @@ static int hi846_set_format(struct v4l2_subdev *sd,
+ 
+ 	hi846->fmt = fmt;
+ 
+-	hi846->cur_mode =
+-		v4l2_find_nearest_size(supported_modes,
+-				       ARRAY_SIZE(supported_modes),
+-				       width, height, mf->width, mf->height);
++	/*
++	 * Pick among the modes this lane count has registers for: checking
++	 * the previous mode instead refused every format on a 4-lane sensor,
++	 * whose default mode (640x480) only exists for 2 lanes.
++	 */
++	hi846->cur_mode = hi846_find_mode(hi846, mf->width, mf->height);
+ 	dev_dbg(&client->dev, "%s: found mode: %dx%d\n", __func__,
+ 		hi846->cur_mode->width, hi846->cur_mode->height);
+ 
+@@ -1819,8 +1847,11 @@ static int hi846_enum_frame_size(struct v4l2_subdev *sd,
+ 				 struct v4l2_subdev_frame_size_enum *fse)
+ {
+ 	struct i2c_client *client = v4l2_get_subdevdata(sd);
++	struct hi846 *hi846 = to_hi846(sd);
++	const struct hi846_mode *mode = NULL;
++	unsigned int i, n = 0;
+ 
+-	if (fse->pad || fse->index >= ARRAY_SIZE(supported_modes))
++	if (fse->pad)
+ 		return -EINVAL;
+ 
+ 	if (fse->code != HI846_MEDIA_BUS_FORMAT) {
+@@ -1828,10 +1859,22 @@ static int hi846_enum_frame_size(struct v4l2_subdev *sd,
+ 		return -EINVAL;
+ 	}
+ 
+-	fse->min_width = supported_modes[fse->index].width;
+-	fse->max_width = supported_modes[fse->index].width;
+-	fse->min_height = supported_modes[fse->index].height;
+-	fse->max_height = supported_modes[fse->index].height;
++	/* Only the modes this lane count has registers for */
++	for (i = 0; i < ARRAY_SIZE(supported_modes); i++) {
++		if (!hi846_mode_supported(hi846, &supported_modes[i]))
++			continue;
++		if (n++ == fse->index) {
++			mode = &supported_modes[i];
++			break;
++		}
++	}
++	if (!mode)
++		return -EINVAL;
++
++	fse->min_width = mode->width;
++	fse->max_width = mode->width;
++	fse->min_height = mode->height;
++	fse->max_height = mode->height;
+ 
+ 	dev_dbg(&client->dev, "%s: max width: %d max height: %d\n", __func__,
+ 		fse->max_width, fse->max_height);
+@@ -2085,7 +2128,8 @@ static int hi846_probe(struct i2c_client *client)
+ 	if (ret)
+ 		goto err_power_off;
+ 
+-	hi846->cur_mode = &supported_modes[0];
++	hi846->cur_mode = hi846_find_mode(hi846, supported_modes[0].width,
++					  supported_modes[0].height);
+ 
+ 	ret = hi846_init_controls(hi846);
+ 	if (ret) {
+-- 
+2.53.0
+

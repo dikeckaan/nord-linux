@@ -1,0 +1,48 @@
+#!/bin/sh
+# Recover the modem after a firmware crash without hanging the phone.
+# Wi-Fi (WCN3990) runs in the modem; when the kernel's automatic remoteproc recovery restarts a
+# crashed modem with wlan0 up, ath10k_snoc locks the SoC up as the modem comes back (seen after a
+# "fatal error ... RFLM" modem crash, and after plain modem restarts). So turn the automatic
+# recovery off and do it here: Wi-Fi down, recover, SIM + ModemManager, Wi-Fi back on.
+rproc() { for r in /sys/class/remoteproc/remoteproc*; do [ "$(cat $r/name)" = "$1" ] && echo $r; done; }
+M=$(rproc modem)
+[ -n "$M" ] || { echo "nord-modem-guard: no modem remoteproc"; exit 1; }
+echo disabled > $M/recovery
+echo "nord-modem-guard: watching $M (automatic recovery off)"
+# Wi-Fi runs inside the modem. ath10k_snoc neither survives the modem going away (the SoC hung, or
+# the firmware stayed unreachable: "failed to connect htt") nor a probe while its own QMI handshake
+# with the restarted firmware is under way ("host capability request rejected"). So take the driver
+# off before the modem stops and probe it once more after the modem is fully up.
+ATH=/sys/bus/platform/drivers/ath10k_snoc
+wifi_off() {
+	nmcli device set wlan0 managed no 2>/dev/null
+	[ -e $ATH/18800000.wifi ] && echo 18800000.wifi > $ATH/unbind
+	sleep 1
+}
+wifi_back() {
+	sleep 10
+	[ -e $ATH/18800000.wifi ] || echo 18800000.wifi > $ATH/bind
+	i=0; while [ $i -lt 30 ] && [ ! -e /sys/class/net/wlan0 ]; do sleep 1; i=$((i+1)); done
+	sleep 3; nmcli device set wlan0 managed yes 2>/dev/null
+}
+uim_up() { qrtr-lookup 2>/dev/null | grep -qE "^ +11 +1 +0 +0 "; }
+while sleep 2; do
+	[ "$(cat $M/state)" = crashed ] || continue
+	echo "nord-modem-guard: modem crashed at $(cut -d' ' -f1 /proc/uptime)s, recovering"
+	wifi_off
+	# Not the kernel's "recover" (stop+start in place): like a cold first boot it often stalls
+	# until the modem's own watchdog crashes it again. A full stop and start comes up in 1 s, and
+	# when it does not, stopping and starting again does (as in nord-modem).
+	echo stop > $M/state 2>/dev/null; sleep 1
+	for try in $(seq 1 12); do
+		[ "$(cat $M/state)" = running ] || echo start > $M/state
+		i=0; while [ $i -lt 3 ] && ! uim_up; do sleep 1; i=$((i+1)); done
+		uim_up && break
+		echo "nord-modem-guard: modem stalled (try $try), restarting it"
+		echo stop > $M/state; sleep 1
+	done
+	echo "nord-modem-guard: modem $(cat $M/state), UIM $(uim_up && echo up || echo down) (try $try)"
+	/usr/sbin/nord-sim
+	systemctl try-restart ModemManager
+	wifi_back
+done

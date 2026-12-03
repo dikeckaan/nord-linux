@@ -1,0 +1,33 @@
+From 057d9d96557f74bb446520c17c43b799655e5d45 Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Wed, 2 Dec 2026 11:23:15 +0000
+Subject: [PATCH] wifi: ath10k: don't crash in coredump_destroy with coredump
+ disabled
+
+With coredump_mask=0, ath10k_coredump_create() leaves fw_crash_data
+NULL, but ath10k_coredump_destroy() dereferences it. On the OnePlus Nord
+this oopsed in ath10k_snoc_shutdown() during reboot, after the UFS had
+already been shut down: the reboot never finished and the system kept
+running with its storage offline.
+---
+ drivers/net/wireless/ath/ath10k/coredump.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/drivers/net/wireless/ath/ath10k/coredump.c b/drivers/net/wireless/ath/ath10k/coredump.c
+index 7fdc06fff..f73e41aef 100644
+--- a/drivers/net/wireless/ath/ath10k/coredump.c
++++ b/drivers/net/wireless/ath/ath10k/coredump.c
+@@ -1654,6 +1654,10 @@ void ath10k_coredump_unregister(struct ath10k *ar)
+ 
+ void ath10k_coredump_destroy(struct ath10k *ar)
+ {
++	/* not allocated when coredump_mask is 0 */
++	if (!ar->coredump.fw_crash_data)
++		return;
++
+ 	if (ar->coredump.fw_crash_data->ramdump_buf) {
+ 		vfree(ar->coredump.fw_crash_data->ramdump_buf);
+ 		ar->coredump.fw_crash_data->ramdump_buf = NULL;
+-- 
+2.53.0
+

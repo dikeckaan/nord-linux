@@ -1,0 +1,20 @@
+#!/bin/sh
+# nord-callaudio: bring the QDSP6 voice path (nord-voicecall) up while a modem call is dialing,
+# ringing out or active, and down when no call is. Woken by ModemManager's call StateChanged
+# signals instead of polling.
+on=0
+sync_state() {
+	n=$(mmcli -m any --voice-list-calls 2>/dev/null | grep -cE '\((dialing|ringing-out|active)\)')
+	if [ "$n" -gt 0 ] && [ $on = 0 ]; then
+		/usr/sbin/nord-voicecall start && on=1 && echo "call audio on"
+	elif [ "$n" = 0 ] && [ $on = 1 ]; then
+		/usr/sbin/nord-voicecall stop; on=0; echo "call audio off"
+	fi
+}
+trap '/usr/sbin/nord-voicecall stop; exit 0' TERM INT
+sync_state
+dbus-monitor --system "type='signal',interface='org.freedesktop.ModemManager1.Call',member='StateChanged'" \
+	"type='signal',interface='org.freedesktop.ModemManager1.Modem.Voice'" 2>/dev/null |
+while read -r line; do
+	case "$line" in signal*) sync_state ;; esac
+done

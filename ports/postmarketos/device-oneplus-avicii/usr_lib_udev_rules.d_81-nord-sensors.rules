@@ -1,0 +1,6 @@
+# OnePlus Nord: the ADSP's Sensor Core also has the accelerometer (BMI260) and the proximity sensor
+# (STK3A5X); iio-sensor-proxy's own rule only enables light and compass for fastrpc-adsp.
+SUBSYSTEM=="misc", KERNEL=="fastrpc-adsp", ENV{IIO_SENSOR_PROXY_TYPE}+="ssc-accel ssc-proximity", TAG+="systemd", ENV{SYSTEMD_WANTS}+="iio-sensor-proxy.service"
+# The SSC reports the accelerometer turned 180 degrees around Z: held upright, the screen turned
+# upside down (confirmed on the phone once Phosh actually used the sensor).
+SUBSYSTEM=="misc", KERNEL=="fastrpc-adsp", ENV{ACCEL_MOUNT_MATRIX}="-1, 0, 0; 0, -1, 0; 0, 0, 1"

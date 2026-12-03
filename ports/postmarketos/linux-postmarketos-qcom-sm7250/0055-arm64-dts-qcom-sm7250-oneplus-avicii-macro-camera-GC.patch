@@ -1,0 +1,106 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Thu, 3 Dec 2026 17:21:20 +0000
+Subject: [PATCH 43/44] arm64: dts: qcom: sm7250-oneplus-avicii: macro camera
+ GC5035
+
+The 5 MP macro camera is a GalaxyCore GC5035 on CCI1 master 0 at 0x37,
+clocked by MCLK0 (gpio13, 24 MHz for the driver's settings), reset on
+gpio32, supplied by L17A (1.8 V I/O), PM8008 L2 (1.104 V core, its only
+user, so pinned there) and PM8008 L5 (2.8 V analogue), on CSIPHY2 with
+two lanes (lito-oem-camera-avicii.dtsi qcom,cam-sensor@4).
+---
+ .../boot/dts/qcom/sm7250-oneplus-avicii.dts   | 66 ++++++++++++++++++-
+ 1 file changed, 65 insertions(+), 1 deletion(-)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts b/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
+index 370e7d053..84dd59081 100644
+--- a/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
++++ b/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
+@@ -1498,6 +1498,13 @@ pm8008_int_default: pm8008-int-default-state {
+ 	};
+ 
+ 	/* Downstream cam_sensor_rear_2_reset_active, lito-oem-camera-avicii.dtsi:1027 */
++	cam_macro_reset_default: cam-macro-reset-default-state {
++		pins = "gpio32";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-disable;
++	};
++
+ 	cam_ultrawide_reset_default: cam-ultrawide-reset-default-state {
+ 		pins = "gpio21";
+ 		function = "gpio";
+@@ -1548,7 +1555,8 @@ vreg_l1p: ldo1 {
+ 
+ 			vreg_l2p: ldo2 {
+ 				regulator-name = "vreg_l2p";
+-				regulator-min-microvolt = <528000>;
++				/* Only the GC5035 macro camera's 1.104 V core uses it */
++				regulator-min-microvolt = <1104000>;
+ 				regulator-max-microvolt = <1104000>;
+ 			};
+ 
+@@ -1897,3 +1905,59 @@ camss_csiphy1_ep: endpoint {
+ 		};
+ 	};
+ };
++
++&cci1 {
++	status = "okay";
++};
++
++/* Downstream "cci-master = <0>" on cam_cci1 */
++&cci1_i2c0 {
++	/*
++	 * Macro, GalaxyCore GC5035 5 MP (lito-oem-camera-avicii.dtsi
++	 * qcom,cam-sensor@4): MCLK0 (gpio13), reset gpio32, csiphy2.
++	 */
++	camera@37 {
++		compatible = "galaxycore,gc5035";
++		reg = <0x37>;
++
++		power-domains = <&camcc TITAN_TOP_GDSC>;
++
++		clocks = <&camcc CAM_CC_MCLK0_CLK>;
++		clock-names = "mclk";
++		clock-frequency = <24000000>;
++
++		resetb-gpios = <&tlmm 32 GPIO_ACTIVE_LOW>;
++
++		pinctrl-0 = <&cam_mclk0_default>, <&cam_macro_reset_default>;
++		pinctrl-1 = <&cam_mclk0_sleep>;
++		pinctrl-names = "default", "sleep";
++
++		iovdd-supply = <&vreg_l17a_1p8>;
++		dvdd12-supply = <&vreg_l2p>;
++		avdd28-supply = <&vreg_l5p>;
++
++		orientation = <1>;
++		rotation = <90>;
++
++		port {
++			gc5035_ep: endpoint {
++				data-lanes = <1 2>;
++				link-frequencies = /bits/ 64 <438000000>;
++				remote-endpoint = <&camss_csiphy2_ep>;
++			};
++		};
++	};
++};
++
++&camss {
++	ports {
++		port@2 {
++			reg = <2>;
++
++			camss_csiphy2_ep: endpoint {
++				data-lanes = <0 1>;
++				remote-endpoint = <&gc5035_ep>;
++			};
++		};
++	};
++};
+-- 
+2.53.0
+

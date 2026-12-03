@@ -1,0 +1,30 @@
+From 7c02748d0daef5378f5cc593ffbeba32fc156761 Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Wed, 2 Dec 2026 12:00:28 +0000
+Subject: [PATCH] arm64: dts: qcom: sm7250: add the RPMh sleep stats
+
+Same layout as sm8250 (downstream lito reads the record offset at
+0xc3f0004): exposes the AOSS/CX/DDR sleep counters in qcom_stats.
+---
+ arch/arm64/boot/dts/qcom/sm7250.dtsi | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm7250.dtsi b/arch/arm64/boot/dts/qcom/sm7250.dtsi
+index 444ab19d2..26fb86164 100644
+--- a/arch/arm64/boot/dts/qcom/sm7250.dtsi
++++ b/arch/arm64/boot/dts/qcom/sm7250.dtsi
+@@ -1671,6 +1671,11 @@ spmi_bus: spmi@c440000 {
+ 			#interrupt-cells = <4>;
+ 		};
+ 
++		sram@c3f0000 {
++			compatible = "qcom,rpmh-stats";
++			reg = <0x0 0x0c3f0000 0x0 0x400>;
++		};
++
+ 		apps_rsc: rsc@18200000 {
+ 			compatible = "qcom,rpmh-rsc";
+ 			reg = <0x0 0x18200000 0x0 0x10000>,
+-- 
+2.53.0
+

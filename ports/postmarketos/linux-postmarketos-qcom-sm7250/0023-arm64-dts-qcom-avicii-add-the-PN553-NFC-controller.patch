@@ -1,0 +1,71 @@
+From a2ab976d8bd2bddfc692ec27d2b5276a6899b1ec Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Tue, 1 Dec 2026 22:56:56 +0000
+Subject: [PATCH] arm64: dts: qcom: sm7250-oneplus-avicii: add the PN553 NFC
+ controller
+
+Downstream describes it as qcom,nq-nci at 0x28 on QUP SE0 (the bus the
+haptics are on), with the interrupt on gpio34, VEN on gpio12, firmware
+download on gpio35 and CLK_REQ on gpio31. Upstream drives the PN553
+with nxp-nci, as on the OnePlus 6.
+---
+ .../boot/dts/qcom/sm7250-oneplus-avicii.dts   | 36 +++++++++++++++++++
+ 1 file changed, 36 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts b/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
+index 52bd068e6..0e496c36c 100644
+--- a/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
++++ b/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
+@@ -396,6 +396,28 @@ data-pins {
+ 	};
+ 
+ 	/* Haptics interrupt, downstream aw_irq_gpio_default (reset is gpio71) */
++	nfc_int_default: nfc-int-default-state {
++		pins = "gpio34";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-pull-up;
++		input-enable;
++	};
++
++	nfc_enable_default: nfc-enable-default-state {
++		pins = "gpio12", "gpio35";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-pull-up;
++	};
++
++	nfc_clkreq_default: nfc-clkreq-default-state {
++		pins = "gpio31";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-pull-up;
++	};
++
+ 	haptics_int_default: haptics-int-default-state {
+ 		pins = "gpio70";
+ 		function = "gpio";
+@@ -836,6 +858,20 @@ haptics@5a {
+ 		pinctrl-names = "default";
+ 		pinctrl-0 = <&haptics_int_default>;
+ 	};
++
++	/* Downstream nq@28 (qcom,nq-nci) in the 20801 overlay: an NXP PN553 */
++	nfc@28 {
++		compatible = "nxp,pn553", "nxp,nxp-nci-i2c";
++		reg = <0x28>;
++
++		interrupts-extended = <&tlmm 34 IRQ_TYPE_EDGE_RISING>;
++
++		enable-gpios = <&tlmm 12 GPIO_ACTIVE_HIGH>;
++		firmware-gpios = <&tlmm 35 GPIO_ACTIVE_HIGH>;
++
++		pinctrl-names = "default";
++		pinctrl-0 = <&nfc_int_default>, <&nfc_enable_default>, <&nfc_clkreq_default>;
++	};
+ };
+ 
+ &qupv3_id_0 {
+-- 
+2.53.0
+

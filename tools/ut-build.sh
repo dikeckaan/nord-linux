@@ -1,28 +1,34 @@
 #!/bin/bash
 # Make an Ubuntu Touch image for the OnePlus Nord from UBports' generic arm64 PDK image (26.04):
-# cache/ut/ubuntu-touch-pdk-img-arm64.raw.xz -> cache/ut/ubuntu-touch.img (ext4, booted once from
+# cache/ut/ubuntu-touch-pdk-img-arm64.raw.xz -> cache/ut/ubuntu-touch.img.zst (ext4, booted once from
 # nordroot by the initramfs: echo images/ubuntu-touch.img > /var/lib/nord/boot-once).
 # Adds the kernel modules, the device services and settings of rootfs/overlay, SSH, and a guard
 # that reboots back to the system on nordroot unless /nordroot/var/lib/nord/ut-keep exists.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd); C=$ROOT/cache/ut
-[ -f "$C/ubuntu-touch-pdk-img-arm64.raw" ] || xz -dk "$C/ubuntu-touch-pdk-img-arm64.raw.xz"
 PUBKEY=$(cat ~/.ssh/id_ed25519.pub 2>/dev/null || cat ~/.ssh/id_rsa.pub)
-docker run --rm -i --privileged --platform linux/arm64 -v "$C:/c" -v "$ROOT:/r:ro" -e PUBKEY="$PUBKEY" ubuntu:26.04 bash -s <<'IN'
+# The image is 23 GiB, mostly empty: work in a Docker volume with sparse files, and bring back only
+# the compressed result.
+docker run --rm -i --privileged --platform linux/arm64 -v ut-work:/w -v "$C:/c" -v "$ROOT:/r:ro" -e PUBKEY="$PUBKEY" ubuntu:26.04 bash -s <<'IN'
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
-apt-get -qq update >/dev/null; apt-get -qq install -y rsync e2fsprogs fdisk util-linux >/dev/null
-L=$(losetup -P -f --show /c/ubuntu-touch-pdk-img-arm64.raw)
-partx -u $L 2>/dev/null || true
-lsblk -o NAME,SIZE,FSTYPE,PARTLABEL $L
-# the root filesystem is the biggest ext4 partition
-P=$(lsblk -lnbo NAME,SIZE,FSTYPE $L | awk '$3=="ext4"{print $2, $1}' | sort -n | tail -1 | cut -d' ' -f2)
-mkdir -p /src /dst; mount -o ro /dev/$P /src
-rm -f /c/ubuntu-touch.img; truncate -s 14G /c/ubuntu-touch.img
-mkfs.ext4 -q -L ubuntu-touch /c/ubuntu-touch.img
-mount -o loop /c/ubuntu-touch.img /dst
+apt-get -qq update >/dev/null; apt-get -qq install -y rsync e2fsprogs fdisk util-linux xz-utils zstd python3 >/dev/null
+# the root filesystem is the biggest Linux partition of the MBR
+xz -dc /c/ubuntu-touch-pdk-img-arm64.raw.xz | head -c 512 > /w/mbr
+read -r START COUNT < <(python3 -c "
+import struct
+d=open('/w/mbr','rb').read()
+p=[struct.unpack('<II',d[446+16*i+8:446+16*i+16]) for i in range(4) if d[446+16*i+4]==0x83]
+print(*max(p,key=lambda x:x[1]))")
+echo "rootfs: sector $START, $COUNT sectors"
+rm -f /w/src.img
+xz -dc /c/ubuntu-touch-pdk-img-arm64.raw.xz | dd of=/w/src.img bs=512 skip=$START count=$COUNT iflag=fullblock conv=sparse status=none
+mkdir -p /src /dst; mount -o loop,ro /w/src.img /src
+rm -f /w/ubuntu-touch.img; truncate -s 14G /w/ubuntu-touch.img
+mkfs.ext4 -q -L ubuntu-touch /w/ubuntu-touch.img
+mount -o loop /w/ubuntu-touch.img /dst
 rsync -aHAX /src/ /dst/
-umount /src; losetup -d $L
+umount /src; rm -f /w/src.img
 # kernel modules
 tar -C /dst -xzf /r/kernel/out/modules.tar.gz
 # device services and settings from the Ubuntu image (same release, same paths)
@@ -92,7 +98,8 @@ mkdir -p /dst/etc/ssh/sshd_config.d; echo "PermitRootLogin prohibit-password" > 
 ls /dst/lib/systemd/system | grep -c "ssh" || true
 du -sh /dst; df -h /dst | tail -1
 umount /dst
-e2fsck -fp /c/ubuntu-touch.img >/dev/null || true
-resize2fs -M /c/ubuntu-touch.img 2>&1 | tail -1
+e2fsck -fp /w/ubuntu-touch.img >/dev/null || true
+resize2fs -M /w/ubuntu-touch.img 2>&1 | tail -1
+zstd -q -T0 -f /w/ubuntu-touch.img -o /c/ubuntu-touch.img.zst
 ls -la /c
 IN

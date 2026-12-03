@@ -1,0 +1,7 @@
+# Replaces callaudiod (see /usr/bin/nord-callaudio-dbus). The session bus finds
+# /usr/share first, so install this over the packaged file there with:
+#   dpkg-divert --local --rename --add /usr/share/dbus-1/services/org.mobian_project.CallAudio.service
+#   cp <this file> /usr/share/dbus-1/services/
+[D-BUS Service]
+Name=org.mobian_project.CallAudio
+Exec=/usr/bin/nord-callaudio-dbus

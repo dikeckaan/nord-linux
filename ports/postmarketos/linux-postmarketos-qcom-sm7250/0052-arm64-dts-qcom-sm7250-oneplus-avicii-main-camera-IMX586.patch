@@ -1,0 +1,142 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Thu, 3 Dec 2026 13:09:31 +0000
+Subject: [PATCH] arm64: dts: qcom: sm7250-oneplus-avicii: main camera
+ (IMX586)
+
+The main IMX586 on cci0 master 0 and csiphy1, three C-PHY trios, MCLK2,
+reset gpio30, and the vendor's custom1 rail (S5A at 2.024 V switched by
+PM7250B gpio12). Its analogue rail is PM8008 L7 at 2.9 V, which
+the vendor DT feeds from BOB on this phone: move L6/L7 from S5A to BOB
+and give L6P/L7P the vendor voltages. Register settings come from a
+firmware file made from the vendor partition.
+---
+ .../boot/dts/qcom/sm7250-oneplus-avicii.dts   | 115 ++++++++++++++++++
+ 1 file changed, 115 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts b/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
+index 23eccea88..370e7d053 100644
+--- a/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
++++ b/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
+@@ -1782,3 +1782,118 @@ camss_csiphy0_ep: endpoint {
+ 		};
+ 	};
+ };
++
++/*
++ * Main camera, Sony IMX586 48 MP (downstream lito-oem-camera-avicii.dtsi
++ * qcom,cam-sensor@0): cci0 master 0, csiphy1 with three C-PHY trios, MCLK2
++ * (gpio15) at 19.2 MHz, reset gpio30, vio L17A, vdig from the 1.2 V camera
++ * LDO, vana PM8008 L7 at 2.9 V, and the vendor's "custom1" rail: S5A at
++ * 2.024 V switched by PM7250B gpio12.
++ *
++ * The vendor DT feeds PM8008 L6/L7 from BOB on this phone (not from S5A as
++ * on the reference board): 2.9 V for the camera rails needs it.
++ */
++&pm8008 {
++	vdd-l6-supply = <&vreg_bob>;
++	vdd-l7-supply = <&vreg_bob>;
++};
++
++&vreg_l6p {
++	regulator-min-microvolt = <2800000>;
++	regulator-max-microvolt = <2800000>;
++};
++
++&vreg_s5a_2p0 {
++	regulator-min-microvolt = <2024000>;
++	regulator-max-microvolt = <2040000>;
++};
++
++&vreg_l7p {
++	regulator-min-microvolt = <2904000>;
++	regulator-max-microvolt = <2904000>;
++};
++
++/ {
++	cam_main_custom1: regulator-cam-main-custom1 {
++		compatible = "regulator-fixed";
++		regulator-name = "cam_main_custom1";
++		regulator-min-microvolt = <2024000>;
++		regulator-max-microvolt = <2024000>;
++		gpio = <&pm7250b_gpios 12 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++		vin-supply = <&vreg_s5a_2p0>;
++		pinctrl-0 = <&cam_main_custom1_en_default>;
++		pinctrl-names = "default";
++	};
++};
++
++&tlmm {
++	cam_main_reset_default: cam-main-reset-default-state {
++		pins = "gpio30";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-disable;
++	};
++};
++
++&pm7250b_gpios {
++	cam_main_custom1_en_default: cam-main-custom1-en-default-state {
++		pins = "gpio12";
++		function = "normal";
++		power-source = <0>;
++		bias-disable;
++		output-low;
++	};
++};
++
++&cci0_i2c0 {
++	camera@1a {
++		compatible = "sony,imx586";
++		reg = <0x1a>;
++
++		/* register settings: nord-camera-fw makes it from the vendor partition */
++		firmware-name = "qcom/sm7250/oneplus/avicii/imx586.bin";
++
++		clocks = <&camcc CAM_CC_MCLK2_CLK>;
++		assigned-clocks = <&camcc CAM_CC_MCLK2_CLK>;
++		assigned-clock-rates = <19200000>;
++		power-domains = <&camcc TITAN_TOP_GDSC>;
++
++		reset-gpios = <&tlmm 30 GPIO_ACTIVE_LOW>;
++
++		pinctrl-0 = <&cam_mclk2_default>, <&cam_main_reset_default>;
++		pinctrl-1 = <&cam_mclk2_sleep>;
++		pinctrl-names = "default", "sleep";
++
++		vif-supply = <&vreg_l17a_1p8>;
++		vana-supply = <&vreg_l7p>;
++		vdig-supply = <&cam_vdig_1p2>;
++		vcustom-supply = <&cam_main_custom1>;
++
++		orientation = <1>;
++		rotation = <90>;
++
++		port {
++			imx586_ep: endpoint {
++				bus-type = <1>;		/* MEDIA_BUS_TYPE_CSI2_CPHY */
++				data-lanes = <0 1 2>;
++				link-frequencies = /bits/ 64 <1422400000 500000000>;
++				remote-endpoint = <&camss_csiphy1_ep>;
++			};
++		};
++	};
++};
++
++&camss {
++	ports {
++		port@1 {
++			reg = <1>;
++
++			camss_csiphy1_ep: endpoint {
++				bus-type = <1>;		/* MEDIA_BUS_TYPE_CSI2_CPHY */
++				data-lanes = <0 1 2>;
++				remote-endpoint = <&imx586_ep>;
++			};
++		};
++	};
++};
+-- 
+2.53.0
+

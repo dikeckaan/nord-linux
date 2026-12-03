@@ -1,0 +1,41 @@
+#!/usr/bin/python3
+"""nord-alert-slider: turn the desktop's event sounds off unless the OnePlus alert slider is on ring.
+
+The slider is a gpio-keys device reporting ABS_SND_PROFILE: 0 top (silent), 1 middle (vibrate),
+2 bottom (ring). feedbackd's own fbd-alert-slider sets the feedback profile from it (silent, quiet,
+full), but desktop event sounds (volume keys, screenshots, the bell) do not go through feedbackd:
+they follow org.gnome.desktop.sound event-sounds. Runs as a systemd user service
+(nord-alert-slider.service), since gnome-session no longer starts autostart entries like this one.
+"""
+import array, fcntl, struct, subprocess, time
+
+DEV = "/dev/input/alert-slider"
+ABS_SND_PROFILE = 0x22
+PROFILES = {0: "silent", 1: "quiet", 2: "full"}
+EVENT = struct.Struct("llHHi")
+
+
+def apply(pos):
+    profile = PROFILES.get(pos)
+    if profile:
+        subprocess.run(["gsettings", "set", "org.gnome.desktop.sound", "event-sounds",
+                        "true" if profile == "full" else "false"], check=False)
+
+
+def main():
+    while True:
+        try:
+            with open(DEV, "rb", buffering=0) as f:
+                info = array.array("i", [0] * 6)
+                fcntl.ioctl(f, 0x80184540 + ABS_SND_PROFILE, info)   # EVIOCGABS: current position
+                apply(info[0])
+                while True:
+                    _, _, typ, code, value = EVENT.unpack(f.read(EVENT.size))
+                    if typ == 3 and code == ABS_SND_PROFILE:
+                        apply(value)
+        except OSError:
+            time.sleep(5)
+
+
+if __name__ == "__main__":
+    main()

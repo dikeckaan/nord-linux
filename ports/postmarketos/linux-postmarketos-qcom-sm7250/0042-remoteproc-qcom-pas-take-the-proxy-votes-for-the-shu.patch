@@ -1,0 +1,109 @@
+From 51dde7506403954123cc29ef496ca4dff9b79da5 Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Wed, 2 Dec 2026 21:06:21 +0000
+Subject: [PATCH] remoteproc: qcom: pas: take the proxy votes for the shutdown
+
+The modem on SM7250 (OnePlus Nord) is stopped from userspace when its
+first boot after power-on stalls. A stop after the clock, interconnect
+and rpmhpd providers forced their sync_state (deferred probe timeout,
+about 25 s into the boot) hung the SoC, with "timeout waiting for
+shutdown ack" before it when the console still ran. The same stop a few
+seconds earlier, while the boot-time votes were still in place, worked.
+
+The PAS shutdown runs in TrustZone and resets and collapses the
+subsystem, which needs the same proxy resources as its start; after the
+handover nothing votes for them. Downstream PIL (pil_shutdown_trusted)
+takes the proxy votes around the shutdown. Do the same and drop them
+afterwards.
+
+---
+ drivers/remoteproc/qcom_q6v5_pas.c | 59 ++++++++++++++++++++++++++++++
+ 1 file changed, 59 insertions(+)
+
+diff --git a/drivers/remoteproc/qcom_q6v5_pas.c b/drivers/remoteproc/qcom_q6v5_pas.c
+index db670618d..a050546d3 100644
+--- a/drivers/remoteproc/qcom_q6v5_pas.c
++++ b/drivers/remoteproc/qcom_q6v5_pas.c
+@@ -401,13 +401,68 @@ static void qcom_pas_handover(struct qcom_q6v5 *q6v5)
+ 	qcom_pas_pds_disable(pas, pas->proxy_pds, pas->proxy_pd_count);
+ }
+ 
++/*
++ * Shutting a remote processor down goes through TrustZone, which resets and
++ * collapses the subsystem: like the start, that needs the proxy resources
++ * (power domains at full performance, XO, CX/PX). After the handover they are
++ * no longer voted, and once the providers' sync_state has dropped the boot-time
++ * votes, a shutdown without them hangs the SoC (seen on SM7250 for the modem).
++ * Downstream PIL takes the proxy votes around the shutdown for the same reason.
++ */
++static int qcom_pas_proxy_vote(struct qcom_pas *pas)
++{
++	int ret;
++
++	ret = qcom_pas_pds_enable(pas, pas->proxy_pds, pas->proxy_pd_count);
++	if (ret < 0)
++		return ret;
++
++	ret = clk_prepare_enable(pas->xo);
++	if (ret)
++		goto disable_proxy_pds;
++
++	ret = clk_prepare_enable(pas->aggre2_clk);
++	if (ret)
++		goto disable_xo_clk;
++
++	if (pas->cx_supply) {
++		ret = regulator_enable(pas->cx_supply);
++		if (ret)
++			goto disable_aggre2_clk;
++	}
++
++	if (pas->px_supply) {
++		ret = regulator_enable(pas->px_supply);
++		if (ret)
++			goto disable_cx_supply;
++	}
++
++	return 0;
++
++disable_cx_supply:
++	if (pas->cx_supply)
++		regulator_disable(pas->cx_supply);
++disable_aggre2_clk:
++	clk_disable_unprepare(pas->aggre2_clk);
++disable_xo_clk:
++	clk_disable_unprepare(pas->xo);
++disable_proxy_pds:
++	qcom_pas_pds_disable(pas, pas->proxy_pds, pas->proxy_pd_count);
++	return ret;
++}
++
+ static int qcom_pas_stop(struct rproc *rproc)
+ {
+ 	struct qcom_pas *pas = rproc->priv;
+ 	int handover;
+ 	int dtb_ret;
++	int voted;
+ 	int ret;
+ 
++	voted = !qcom_pas_proxy_vote(pas);
++	if (!voted)
++		dev_warn(pas->dev, "no proxy votes for the shutdown\n");
++
+ 	ret = qcom_q6v5_request_stop(&pas->q6v5, pas->sysmon);
+ 	if (ret == -ETIMEDOUT)
+ 		dev_err(pas->dev, "timed out on wait\n");
+@@ -436,6 +491,10 @@ static int qcom_pas_stop(struct rproc *rproc)
+ 	if (handover)
+ 		qcom_pas_handover(&pas->q6v5);
+ 
++	/* the same release as the handover's, for the votes taken above */
++	if (voted)
++		qcom_pas_handover(&pas->q6v5);
++
+ 	if (pas->smem_host_id)
+ 		ret = qcom_smem_bust_hwspin_lock_by_host(pas->smem_host_id);
+ 
+-- 
+2.53.0
+

@@ -1,0 +1,12 @@
+[Unit]
+Description=Nord: recover the modem after a crash with Wi-Fi taken down first
+After=nord-firmware.service
+Before=nord-modem.service
+
+[Service]
+ExecStart=/usr/sbin/nord-modem-guard
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

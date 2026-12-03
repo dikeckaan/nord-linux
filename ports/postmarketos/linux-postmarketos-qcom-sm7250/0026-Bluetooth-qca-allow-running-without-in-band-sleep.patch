@@ -1,0 +1,217 @@
+From e532a8c0e974cb2a6f4f0287d60c275c2fb81bb5 Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Wed, 2 Dec 2026 07:03:22 +0000
+Subject: [PATCH] Bluetooth: qca: allow running without in-band sleep; avicii:
+ use it
+
+btqca forces software in-band sleep and deep sleep on in every NVM it
+downloads. The OnePlus Nord's NVM (crnv32u.bin from its bluetooth
+partition) leaves in-band sleep off and Android runs the WCN3991
+without it. Under IBS the controller wakes the host fine, but never
+acknowledges the host's wake byte once it has gone to sleep (98 wakes
+sent, 1 ack), so every command after the first idle period times out
+and the controller is crashed and restarted.
+
+Add a qcom,no-inband-sleep property: keep the NVM's sleep settings,
+leave QCA_IBS_DISABLED set so the host never sends IBS bytes, and skip
+the IBS handshake on suspend.
+---
+ .../boot/dts/qcom/sm7250-oneplus-avicii.dts   |  7 +++++
+ drivers/bluetooth/btqca.c                     | 14 +++++----
+ drivers/bluetooth/btqca.h                     |  7 +++--
+ drivers/bluetooth/hci_qca.c                   | 30 +++++++++++++++----
+ 4 files changed, 45 insertions(+), 13 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts b/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
+index 6d76f5ea9..190798b44 100644
+--- a/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
++++ b/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
+@@ -1034,6 +1034,13 @@ &uart5 {
+ 	bluetooth {
+ 		compatible = "qcom,wcn3991-bt";
+ 
++		/*
++		 * The NVM in the bluetooth partition leaves in-band sleep off
++		 * and Android runs the controller without it; the controller
++		 * does not wake up on the IBS wake byte here.
++		 */
++		qcom,no-inband-sleep;
++
+ 		vddio-supply = <&vreg_s4a_1p8>;
+ 		vddxo-supply = <&vreg_l14a_1p8>;
+ 		vddrf-supply = <&vreg_l2c_1p3>;
+diff --git a/drivers/bluetooth/btqca.c b/drivers/bluetooth/btqca.c
+index 22b08ab05..aa64392cb 100644
+--- a/drivers/bluetooth/btqca.c
++++ b/drivers/bluetooth/btqca.c
+@@ -421,9 +421,11 @@ static int qca_tlv_check_data(struct hci_dev *hdev,
+ 
+ 				/* HCI transport layer parameters
+ 				 * enabling software inband sleep
+-				 * onto controller side.
++				 * onto controller side, unless the board
++				 * cannot use it.
+ 				 */
+-				tlv_nvm->data[0] |= 0x80;
++				if (!config->keep_nvm_sleep)
++					tlv_nvm->data[0] |= 0x80;
+ 
+ 				/* UART Baud Rate */
+ 				if (soc_type >= QCA_WCN3991)
+@@ -440,7 +442,8 @@ static int qca_tlv_check_data(struct hci_dev *hdev,
+ 				/* Sleep enable mask
+ 				 * enabling deep sleep feature on controller.
+ 				 */
+-				tlv_nvm->data[0] |= 0x01;
++				if (!config->keep_nvm_sleep)
++					tlv_nvm->data[0] |= 0x01;
+ 
+ 				break;
+ 			}
+@@ -748,9 +751,10 @@ static void qca_get_nvm_name_by_board(char *fwname, size_t max_size,
+ 
+ int qca_uart_setup(struct hci_dev *hdev, uint8_t baudrate,
+ 		   enum qca_btsoc_type soc_type, struct qca_btsoc_version ver,
+-		   const char *firmware_name, const char *rampatch_name)
++		   const char *firmware_name, const char *rampatch_name,
++		   bool keep_nvm_sleep)
+ {
+-	struct qca_fw_config config = {};
++	struct qca_fw_config config = { .keep_nvm_sleep = keep_nvm_sleep };
+ 	const char *variant = "";
+ 	int err;
+ 	u8 rom_ver = 0;
+diff --git a/drivers/bluetooth/btqca.h b/drivers/bluetooth/btqca.h
+index 8f3c1b1c7..b5ef830dc 100644
+--- a/drivers/bluetooth/btqca.h
++++ b/drivers/bluetooth/btqca.h
+@@ -98,6 +98,7 @@ struct qca_fw_config {
+ 	enum qca_tlv_dnld_mode dnld_mode;
+ 	enum qca_tlv_dnld_mode dnld_type;
+ 	bdaddr_t bdaddr;
++	bool keep_nvm_sleep;
+ };
+ 
+ struct edl_event_hdr {
+@@ -165,7 +166,8 @@ enum qca_btsoc_type {
+ int qca_set_bdaddr_rome(struct hci_dev *hdev, const bdaddr_t *bdaddr);
+ int qca_uart_setup(struct hci_dev *hdev, uint8_t baudrate,
+ 		   enum qca_btsoc_type soc_type, struct qca_btsoc_version ver,
+-		   const char *firmware_name, const char *rampatch_name);
++		   const char *firmware_name, const char *rampatch_name,
++		   bool keep_nvm_sleep);
+ int qca_read_soc_version(struct hci_dev *hdev, struct qca_btsoc_version *ver,
+ 			 enum qca_btsoc_type);
+ int qca_set_bdaddr(struct hci_dev *hdev, const bdaddr_t *bdaddr);
+@@ -181,7 +183,8 @@ static inline int qca_uart_setup(struct hci_dev *hdev, uint8_t baudrate,
+ 				 enum qca_btsoc_type soc_type,
+ 				 struct qca_btsoc_version ver,
+ 				 const char *firmware_name,
+-				 const char *rampatch_name)
++				 const char *rampatch_name,
++				 bool keep_nvm_sleep)
+ {
+ 	return -EOPNOTSUPP;
+ }
+diff --git a/drivers/bluetooth/hci_qca.c b/drivers/bluetooth/hci_qca.c
+index 7089e9b63..fbdbeb0a7 100644
+--- a/drivers/bluetooth/hci_qca.c
++++ b/drivers/bluetooth/hci_qca.c
+@@ -184,7 +184,20 @@ struct qca_data {
+ 	u64 rx_votes_off;
+ 	u64 votes_on;
+ 	u64 votes_off;
++	bool no_inband_sleep;	/* keep QCA_IBS_DISABLED set */
+ };
++/*
++ * Leave in-band sleep off on boards whose controller NVM disables it
++ * (qcom,no-inband-sleep): the host never sends IBS bytes there.
++ */
++static void qca_ibs_enable(struct qca_data *qca)
++{
++	if (qca->no_inband_sleep)
++		return;
++	clear_bit(QCA_IBS_DISABLED, &qca->flags);
++	wake_up_bit(&qca->flags, QCA_IBS_DISABLED);
++}
++
+ 
+ enum qca_speed_type {
+ 	QCA_INIT_SPEED = 1,
+@@ -228,6 +241,7 @@ struct qca_serdev {
+ 	u32 init_speed;
+ 	u32 oper_speed;
+ 	bool bdaddr_property_broken;
++	bool no_inband_sleep;
+ 	bool support_hfp_hw_offload;
+ 	const char *firmware_name[2];
+ };
+@@ -620,6 +634,7 @@ static int qca_open(struct hci_uart *hu)
+ 
+ 	if (hu->serdev) {
+ 		qcadev = serdev_device_get_drvdata(hu->serdev);
++		qca->no_inband_sleep = qcadev->no_inband_sleep;
+ 
+ 		switch (qcadev->btsoc_type) {
+ 		case QCA_WCN3950:
+@@ -1090,7 +1105,7 @@ static void qca_controller_memdump(struct work_struct *work)
+ 				qca->qca_memdump = NULL;
+ 				qca->memdump_state = QCA_MEMDUMP_COLLECTED;
+ 				clear_and_wake_up_bit(QCA_MEMDUMP_COLLECTION, &qca->flags);
+-				clear_bit(QCA_IBS_DISABLED, &qca->flags);
++				qca_ibs_enable(qca);
+ 				kfree_skb(skb);
+ 				mutex_unlock(&qca->hci_memdump_lock);
+ 				return;
+@@ -1111,7 +1126,7 @@ static void qca_controller_memdump(struct work_struct *work)
+ 				qca->memdump_state = QCA_MEMDUMP_COLLECTED;
+ 				cancel_delayed_work(&qca->ctrl_memdump_timeout);
+ 				clear_and_wake_up_bit(QCA_MEMDUMP_COLLECTION, &qca->flags);
+-				clear_bit(QCA_IBS_DISABLED, &qca->flags);
++				qca_ibs_enable(qca);
+ 				mutex_unlock(&qca->hci_memdump_lock);
+ 				return;
+ 			}
+@@ -1687,7 +1702,7 @@ static void qca_hw_error(struct hci_dev *hdev, u8 code)
+ 		msleep(100);
+ 
+ 		clear_bit(QCA_SSR_TRIGGERED, &qca->flags);
+-		clear_bit(QCA_IBS_DISABLED, &qca->flags);
++		qca_ibs_enable(qca);
+ 
+ 		qca->tx_ibs_state = HCI_IBS_TX_AWAKE;
+ 		qca->memdump_state = QCA_MEMDUMP_IDLE;
+@@ -2030,9 +2045,9 @@ static int qca_setup(struct hci_uart *hu)
+ 
+ 	/* Setup patch / NVM configurations */
+ 	ret = qca_uart_setup(hdev, qca_baudrate, soc_type, ver,
+-			firmware_name, rampatch_name);
++			firmware_name, rampatch_name, qca->no_inband_sleep);
+ 	if (!ret) {
+-		clear_bit(QCA_IBS_DISABLED, &qca->flags);
++		qca_ibs_enable(qca);
+ 		qca_debugfs_init(hdev);
+ 		hu->hdev->hw_error = qca_hw_error;
+ 		hu->hdev->reset = qca_reset;
+@@ -2420,6 +2435,9 @@ static int qca_serdev_probe(struct serdev_device *serdev)
+ 	qcadev->bdaddr_property_broken = device_property_read_bool(&serdev->dev,
+ 			"qcom,local-bd-address-broken");
+ 
++	qcadev->no_inband_sleep = device_property_read_bool(&serdev->dev,
++			"qcom,no-inband-sleep");
++
+ 	if (data)
+ 		qcadev->btsoc_type = data->soc_type;
+ 	else
+@@ -2666,7 +2684,7 @@ static int __maybe_unused qca_suspend(struct device *dev)
+ 	/* if BT SoC is running with default firmware then it does not
+ 	 * support in-band sleep
+ 	 */
+-	if (test_bit(QCA_ROM_FW, &qca->flags))
++	if (test_bit(QCA_ROM_FW, &qca->flags) || qca->no_inband_sleep)
+ 		return 0;
+ 
+ 	/* During SSR after memory dump collection, controller will be
+-- 
+2.53.0
+

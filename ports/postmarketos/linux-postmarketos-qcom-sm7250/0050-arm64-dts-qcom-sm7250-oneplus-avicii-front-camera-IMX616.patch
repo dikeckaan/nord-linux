@@ -1,0 +1,138 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Thu, 3 Dec 2026 11:28:58 +0000
+Subject: [PATCH] arm64: dts: qcom: sm7250-oneplus-avicii: front camera
+ (IMX616)
+
+The front IMX616 answers at 0x10 on cci0 master 1, next to the rear
+ultrawide, and sends over csiphy0 with four D-PHY lanes. Supplies: the
+1.2 V camera vdig LDO (gpio72, from S8C) and the front vana switch
+(PM8150L gpio9, from BOB) as fixed regulators, vio from L17A. Its
+register settings come from a firmware file made from the vendor
+partition.
+---
+ .../boot/dts/qcom/sm7250-oneplus-avicii.dts   | 111 ++++++++++++++++++
+ 1 file changed, 111 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts b/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
+index 44bf606f0..23eccea88 100644
+--- a/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
++++ b/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
+@@ -1671,3 +1671,114 @@ dai@1 {
+ 		reg = <VOICEMMODE1>;
+ 	};
+ };
++
++/*
++ * Front camera, Sony IMX616 32 MP (downstream
++ * lito-oem-camera-avicii.dtsi qcom,cam-sensor@2): cci0 master 1 (next to
++ * the rear ultrawide), csiphy0 with four
++ * D-PHY lanes, MCLK4 (gpio25) at 19.2 MHz, reset gpio29, vio L17A, vdig from
++ * the 1.2 V camera LDO (gpio72, fed by S8C), vana BOB through a load switch
++ * on PM8150L gpio9.
++ */
++/ {
++	cam_vdig_1p2: regulator-cam-vdig {
++		compatible = "regulator-fixed";
++		regulator-name = "cam_vdig_1p2";
++		regulator-min-microvolt = <1200000>;
++		regulator-max-microvolt = <1200000>;
++		regulator-enable-ramp-delay = <135>;
++		gpio = <&tlmm 72 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++		vin-supply = <&vreg_s8c_1p3>;
++		pinctrl-0 = <&cam_vdig_en_default>;
++		pinctrl-names = "default";
++	};
++
++	cam_front_vana: regulator-cam-front-vana {
++		compatible = "regulator-fixed";
++		regulator-name = "cam_front_vana";
++		regulator-min-microvolt = <2800000>;
++		regulator-max-microvolt = <2800000>;
++		gpio = <&pm8150l_gpios 9 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++		vin-supply = <&vreg_bob>;
++		pinctrl-0 = <&cam_front_vana_en_default>;
++		pinctrl-names = "default";
++	};
++};
++
++&tlmm {
++	cam_vdig_en_default: cam-vdig-en-default-state {
++		pins = "gpio72";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-disable;
++		output-low;
++	};
++
++	cam_front_reset_default: cam-front-reset-default-state {
++		pins = "gpio29";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-disable;
++	};
++};
++
++&pm8150l_gpios {
++	cam_front_vana_en_default: cam-front-vana-en-default-state {
++		pins = "gpio9";
++		function = "normal";
++		power-source = <0>;
++		bias-disable;
++		output-low;
++	};
++};
++
++&cci0_i2c1 {
++	camera@10 {
++		compatible = "sony,imx616";
++		reg = <0x10>;
++
++		/* register settings: nord-camera-fw makes it from the vendor partition */
++		firmware-name = "qcom/sm7250/oneplus/avicii/imx616.bin";
++
++		clocks = <&camcc CAM_CC_MCLK4_CLK>;
++		assigned-clocks = <&camcc CAM_CC_MCLK4_CLK>;
++		assigned-clock-rates = <19200000>;
++		power-domains = <&camcc TITAN_TOP_GDSC>;
++
++		reset-gpios = <&tlmm 29 GPIO_ACTIVE_LOW>;
++
++		pinctrl-0 = <&cam_mclk4_default>, <&cam_front_reset_default>;
++		pinctrl-1 = <&cam_mclk4_sleep>;
++		pinctrl-names = "default", "sleep";
++
++		vif-supply = <&vreg_l17a_1p8>;
++		vana-supply = <&cam_front_vana>;
++		vdig-supply = <&cam_vdig_1p2>;
++
++		orientation = <0>;
++		rotation = <270>;
++
++		port {
++			imx616_ep: endpoint {
++				data-lanes = <1 2 3 4>;
++				link-frequencies = /bits/ 64 <328400000 262989473>;
++				remote-endpoint = <&camss_csiphy0_ep>;
++			};
++		};
++	};
++};
++
++&camss {
++	ports {
++		port@0 {
++			reg = <0>;
++
++			camss_csiphy0_ep: endpoint {
++				data-lanes = <0 1 2 3>;
++				remote-endpoint = <&imx616_ep>;
++			};
++		};
++	};
++};
+-- 
+2.53.0
+

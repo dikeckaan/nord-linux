@@ -1,0 +1,87 @@
+From 537ed8abda5c8cfbed4a5b96a8230a53c48c87d5 Mon Sep 17 00:00:00 2001
+From: nord-linux <ai@nord-linux.local>
+Date: Tue, 1 Dec 2026 12:44:37 +0000
+Subject: [PATCH 1/2] net: ipa: add SM7250 (IPA v4.7 with lito memory layout)
+
+SM7250 uses the IPA v4.7 core already supported for SM6350, but its
+modem firmware expects a 0x6800 byte SMEM filter-table item and the IPA
+IMEM slice is at 0x146a9000 (downstream lito.dtsi).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ drivers/net/ipa/data/ipa_data-v4.7.c | 26 ++++++++++++++++++++++++++
+ drivers/net/ipa/ipa_data.h           |  1 +
+ drivers/net/ipa/ipa_main.c           |  4 ++++
+ 3 files changed, 31 insertions(+)
+
+diff --git a/drivers/net/ipa/data/ipa_data-v4.7.c b/drivers/net/ipa/data/ipa_data-v4.7.c
+index 5e1d9049c..6d79ae619 100644
+--- a/drivers/net/ipa/data/ipa_data-v4.7.c
++++ b/drivers/net/ipa/data/ipa_data-v4.7.c
+@@ -363,6 +363,19 @@ static const struct ipa_mem_data ipa_mem_data = {
+ 	.smem_size	= 0x00009000,
+ };
+ 
++/*
++ * SM7250 (lito) has the same IPA v4.7 core, but its modem firmware uses a
++ * smaller SMEM filter-table item (downstream qcom,ipa-q6-smem-size = 26624)
++ * and the IPA slice of IMEM sits at 0x146a9000.
++ */
++static const struct ipa_mem_data ipa_mem_data_sm7250 = {
++	.local_count	= ARRAY_SIZE(ipa_mem_local_data),
++	.local		= ipa_mem_local_data,
++	.imem_addr	= 0x146a9000,
++	.imem_size	= 0x00002000,
++	.smem_size	= 0x00006800,
++};
++
+ /* Interconnect rates are in 1000 byte/second units */
+ static const struct ipa_interconnect_data ipa_interconnect_data[] = {
+ 	{
+@@ -403,3 +416,16 @@ const struct ipa_data ipa_data_v4_7 = {
+ 	.mem_data		= &ipa_mem_data,
+ 	.power_data		= &ipa_power_data,
+ };
++
++/* Configuration data for SM7250, IPA v4.7 with its own memory layout */
++const struct ipa_data ipa_data_v4_7_sm7250 = {
++	.version		= IPA_VERSION_4_7,
++	.qsb_count		= ARRAY_SIZE(ipa_qsb_data),
++	.qsb_data		= ipa_qsb_data,
++	.modem_route_count	= 8,
++	.endpoint_count		= ARRAY_SIZE(ipa_gsi_endpoint_data),
++	.endpoint_data		= ipa_gsi_endpoint_data,
++	.resource_data		= &ipa_resource_data,
++	.mem_data		= &ipa_mem_data_sm7250,
++	.power_data		= &ipa_power_data,
++};
+diff --git a/drivers/net/ipa/ipa_data.h b/drivers/net/ipa/ipa_data.h
+index 3eb9dc2ce..fd63b47aa 100644
+--- a/drivers/net/ipa/ipa_data.h
++++ b/drivers/net/ipa/ipa_data.h
+@@ -250,6 +250,7 @@ extern const struct ipa_data ipa_data_v3_5_1;
+ extern const struct ipa_data ipa_data_v4_2;
+ extern const struct ipa_data ipa_data_v4_5;
+ extern const struct ipa_data ipa_data_v4_7;
++extern const struct ipa_data ipa_data_v4_7_sm7250;
+ extern const struct ipa_data ipa_data_v4_9;
+ extern const struct ipa_data ipa_data_v4_11;
+ extern const struct ipa_data ipa_data_v5_0;
+diff --git a/drivers/net/ipa/ipa_main.c b/drivers/net/ipa/ipa_main.c
+index 14ac2d2fa..5c6a6b0dd 100644
+--- a/drivers/net/ipa/ipa_main.c
++++ b/drivers/net/ipa/ipa_main.c
+@@ -660,6 +660,10 @@ static const struct of_device_id ipa_match[] = {
+ 		.compatible	= "qcom,sm6350-ipa",
+ 		.data		= &ipa_data_v4_7,
+ 	},
++	{
++		.compatible	= "qcom,sm7250-ipa",
++		.data		= &ipa_data_v4_7_sm7250,
++	},
+ 	{
+ 		.compatible	= "qcom,sm8350-ipa",
+ 		.data		= &ipa_data_v4_9,
+-- 
+2.53.0
+

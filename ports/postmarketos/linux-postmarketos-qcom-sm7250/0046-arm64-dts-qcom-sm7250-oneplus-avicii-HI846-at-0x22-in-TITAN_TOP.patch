@@ -1,0 +1,47 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Thu, 3 Dec 2026 08:31:39 +0000
+Subject: [PATCH] arm64: dts: qcom: sm7250-oneplus-avicii: HI846 at 0x22, in
+ TITAN_TOP
+
+The ultrawide HI846 never probed: with the PM8008 rails up it still
+NACKed at 0x20. Powered by hand, the CCI bus shows it at 0x22 (chip ID
+0x0846 at 0x0f16). Its MCLK1 branch also failed to turn on ("status
+stuck at 'off'") with the camera's TITAN_TOP GDSC off; the vendor DT
+gives the sensor titan_top_gdsc as cam_clk-supply. Move the node to
+0x22 and put it in that power domain.
+---
+ .../arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts | 15 +++++++++++----
+ 1 file changed, 11 insertions(+), 4 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts b/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
+index cb0b23a83..44bf606f0 100644
+--- a/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
++++ b/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
+@@ -1593,12 +1593,19 @@ &cci0 {
+ &cci0_i2c1 {
+ 	/*
+ 	 * Ultrawide, Hynix HI846 8 MP (lito-oem-camera-avicii.dtsi:336-380).
+-	 * The vendor DT gives no I2C address; 0x20 is the HI846 default
+-	 * (hynix,hi846 binding).
++	 * The vendor DT gives no I2C address. It answers at 0x22 (chip ID 0x0846
++	 * at 0x0f16 with its supplies on), not at the binding's default 0x20.
+ 	 */
+-	camera@20 {
++	camera@22 {
+ 		compatible = "hynix,hi846";
+-		reg = <0x20>;
++		reg = <0x22>;
++
++		/*
++		 * MCLK1 does not turn on with TITAN_TOP off ("status stuck at
++		 * 'off'"); the vendor DT gives the sensor titan_top_gdsc as
++		 * cam_clk-supply.
++		 */
++		power-domains = <&camcc TITAN_TOP_GDSC>;
+ 
+ 		/* MCLK1 (gpio14), shared with the GC8054 alternative */
+ 		clocks = <&camcc CAM_CC_MCLK1_CLK>;
+-- 
+2.53.0
+

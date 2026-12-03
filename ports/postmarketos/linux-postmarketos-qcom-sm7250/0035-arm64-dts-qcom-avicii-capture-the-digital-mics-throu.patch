@@ -1,0 +1,67 @@
+From 72a0331c36297849562265b5613b844b729f0da4 Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Wed, 2 Dec 2026 17:13:10 +0000
+Subject: [PATCH] arm64: dts: qcom: avicii: capture the digital mics through
+ the VA macro
+
+On lito the DMIC clock generator is in the VA macro (downstream
+bolero_dmic_clk_enable() programs VA_TOP_CSR_DMICn_CTL even for TX macro
+DMICs), and the mainline TX macro never enables it, so a TX DMIC capture
+returns zeros. Add the VA capture link that sm8250-mtp uses, with the
+DMICs on the WCD9380 mic bias as downstream routes them.
+---
+ .../boot/dts/qcom/sm7250-oneplus-avicii.dts   | 24 ++++++++++++++++++-
+ 1 file changed, 23 insertions(+), 1 deletion(-)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts b/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
+index 96e405d1f..393c6afea 100644
+--- a/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
++++ b/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
+@@ -1083,6 +1083,8 @@ vamacro: codec@3370000 {
+ 		#clock-cells = <0>;
+ 		clock-output-names = "fsgen";
+ 		#sound-dai-cells = <1>;
++		/* downstream lito: qcom,va-dmic-sample-rate = <600000> is for LPI; tx uses 2.4 MHz */
++		qcom,dmic-sample-rate = <2400000>;
+ 	};
+ 
+ 	rxmacro: rxmacro@3200000 {
+@@ -1310,7 +1312,11 @@ &sound {
+ 		"TX DMIC2", "MIC BIAS3",
+ 		"TX DMIC3", "MIC BIAS3",
+ 		"TX DMIC4", "MIC BIAS4",
+-		"TX DMIC5", "MIC BIAS4";
++		"TX DMIC5", "MIC BIAS4",
++		"VA DMIC0", "MIC BIAS1",
++		"VA DMIC1", "MIC BIAS1",
++		"VA DMIC2", "MIC BIAS3",
++		"VA DMIC3", "MIC BIAS3";
+ 
+ 	pinctrl-names = "default";
+ 	pinctrl-0 = <&pri_mi2s_default>;
+@@ -1363,6 +1369,22 @@ platform {
+ 		};
+ 	};
+ 
++	va-dai-link {
++		link-name = "VA Capture";
++
++		cpu {
++			sound-dai = <&q6afedai VA_CODEC_DMA_TX_0>;
++		};
++
++		codec {
++			sound-dai = <&vamacro 0>;
++		};
++
++		platform {
++			sound-dai = <&q6routing>;
++		};
++	};
++
+ 	primary-mi2s-dai-link {
+ 		link-name = "Primary MI2S Playback";
+ 
+-- 
+2.53.0
+

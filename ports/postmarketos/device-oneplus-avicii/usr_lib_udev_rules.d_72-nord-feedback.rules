@@ -1,0 +1,3 @@
+# OnePlus Nord: Awinic AW8697 vibration motor for feedbackd, alert slider readable by the session user
+SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT}=="1", SUBSYSTEMS=="input", ATTRS{name}=="aw8697-haptics", TAG+="uaccess", ENV{FEEDBACKD_TYPE}="vibra"
+SUBSYSTEM=="input", KERNEL=="event*", SUBSYSTEMS=="input", ATTRS{name}=="Alert slider", TAG+="uaccess", SYMLINK+="input/alert-slider"

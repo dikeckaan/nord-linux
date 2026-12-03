@@ -1,0 +1,28 @@
+From 45feb9975f38fd9c0743f7ea2f581d4da2706a85 Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Wed, 2 Dec 2026 18:38:16 +0000
+Subject: [PATCH] arm64: dts: qcom: avicii: ramoops ECC
+
+The ramoops records survive a reset on the Nord but come back with many
+flipped bits; protect them with Reed-Solomon ECC so crash logs stay
+readable.
+---
+ arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts b/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
+index 883e4373f..cb0b23a83 100644
+--- a/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
++++ b/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
+@@ -62,6 +62,8 @@ ramoops@cbe00000 {
+ 			console-size = <0x40000>;
+ 			ftrace-size = <0x40000>;
+ 			pmsg-size = <0x200000>;
++			/* the records come back with many flipped bits across a reset */
++			ecc-size = <16>;
+ 			no-map;
+ 		};
+ 
+-- 
+2.53.0
+

@@ -1,0 +1,105 @@
+From d938d1be4f717ef65f790bb26f6c4079ecb02563 Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Wed, 2 Dec 2026 17:26:18 +0000
+Subject: [PATCH 24/24] arm64: dts: qcom: sm7250, avicii: add the QDSP6 voice
+ services
+
+MVM, CVS and CVP live on the ADSP's APR like the other audio services
+(downstream lito runs voice processing in the ADSP's audio PD). Enable
+them on avicii with a VoiceMMode1 front end for call audio.
+---
+ .../boot/dts/qcom/sm7250-oneplus-avicii.dts   | 27 ++++++++++++++++++
+ arch/arm64/boot/dts/qcom/sm7250.dtsi          | 28 +++++++++++++++++++
+ 2 files changed, 55 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts b/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
+index a8b03e74e..883e4373f 100644
+--- a/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
++++ b/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
+@@ -7,6 +7,7 @@
+ 
+ /dts-v1/;
+ 
++#include <dt-bindings/sound/qcom,q6voice.h>
+ #include <dt-bindings/gpio/gpio.h>
+ #include <dt-bindings/input/input.h>
+ #include <dt-bindings/leds/common.h>
+@@ -1370,6 +1371,14 @@ platform {
+ 		};
+ 	};
+ 
++	voicemmode1-dai-link {
++		link-name = "VoiceMMode1";
++
++		cpu {
++			sound-dai = <&q6voicedai VOICEMMODE1>;
++		};
++	};
++
+ 	va-dai-link {
+ 		link-name = "VA Capture";
+ 
+@@ -1635,3 +1644,21 @@ camss_csiphy3_ep: endpoint {
+ 		};
+ 	};
+ };
++
++&q6mvm {
++	status = "okay";
++};
++
++&q6cvs {
++	status = "okay";
++};
++
++&q6cvp {
++	status = "okay";
++};
++
++&q6voicedai {
++	dai@1 {
++		reg = <VOICEMMODE1>;
++	};
++};
+diff --git a/arch/arm64/boot/dts/qcom/sm7250.dtsi b/arch/arm64/boot/dts/qcom/sm7250.dtsi
+index 26fb86164..53a6d2057 100644
+--- a/arch/arm64/boot/dts/qcom/sm7250.dtsi
++++ b/arch/arm64/boot/dts/qcom/sm7250.dtsi
+@@ -2524,6 +2524,34 @@ q6routing: routing {
+ 							#sound-dai-cells = <0>;
+ 						};
+ 					};
++
++					q6mvm: service@9 {
++						compatible = "qcom,q6mvm";
++						reg = <APR_SVC_ADSP_MVM>;
++						qcom,protection-domain = "avs/audio", "msm/adsp/audio_pd";
++						status = "disabled";
++
++						q6voicedai: dais {
++							compatible = "qcom,q6voice-dais";
++							#address-cells = <1>;
++							#size-cells = <0>;
++							#sound-dai-cells = <1>;
++						};
++					};
++
++					q6cvs: service@a {
++						compatible = "qcom,q6cvs";
++						reg = <APR_SVC_ADSP_CVS>;
++						qcom,protection-domain = "avs/audio", "msm/adsp/audio_pd";
++						status = "disabled";
++					};
++
++					q6cvp: service@b {
++						compatible = "qcom,q6cvp";
++						reg = <APR_SVC_ADSP_CVP>;
++						qcom,protection-domain = "avs/audio", "msm/adsp/audio_pd";
++						status = "disabled";
++					};
+ 				};
+ 			};
+ 		};
+-- 
+2.53.0
+

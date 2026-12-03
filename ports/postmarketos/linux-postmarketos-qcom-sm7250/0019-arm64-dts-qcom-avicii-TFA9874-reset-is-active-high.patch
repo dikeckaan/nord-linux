@@ -1,0 +1,30 @@
+From 5e1f50607e037147ed8d612404d557710bd5063d Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Tue, 1 Dec 2026 20:55:34 +0000
+Subject: [PATCH] arm64: dts: qcom: sm7250-oneplus-avicii: TFA9874 reset is
+ active high
+
+The amplifier is held in reset while its RST pin is high (the downstream
+device tree describes GPIO 125 as active high). Described as active low,
+"reset released" drove the pin high and the chip never answered on I2C
+(tfa9874 2-0034: failed to read revision), so the sound card never came up.
+---
+ arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts b/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
+index b5c32a50f..2e8b58463 100644
+--- a/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
++++ b/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
+@@ -808,7 +808,7 @@ speaker_amp: audio-codec@34 {
+ 		reg = <0x34>;
+ 
+ 		/* Downstream pulses gpio125 high; it also answers while held high */
+-		reset-gpios = <&tlmm 125 GPIO_ACTIVE_LOW>;
++		reset-gpios = <&tlmm 125 GPIO_ACTIVE_HIGH>;
+ 		pinctrl-names = "default";
+ 		pinctrl-0 = <&amp_reset_default>;
+ 
+-- 
+2.53.0
+

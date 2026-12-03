@@ -1,0 +1,42 @@
+# Reference: <https://postmarketos.org/deviceinfo>
+# Please use double quotes only. You can source this file in shell
+# scripts.
+
+deviceinfo_format_version="0"
+deviceinfo_name="OnePlus Nord"
+deviceinfo_manufacturer="OnePlus"
+deviceinfo_codename="oneplus-avicii"
+deviceinfo_year="2020"
+deviceinfo_dtb="qcom/sm7250-oneplus-avicii"
+deviceinfo_arch="aarch64"
+
+# Device related
+deviceinfo_chassis="handset"
+deviceinfo_drm="true"
+deviceinfo_external_storage="false"
+deviceinfo_screen_width="1080"
+deviceinfo_screen_height="2400"
+deviceinfo_getty="ttyMSM0;115200"
+# fw_devlink.sync_state=timeout and deferred_probe_timeout: the interconnect and
+# clock providers wait for consumers that only probe after the firmware is up.
+# cma=256M: the camera (software ISP) and display buffers.
+deviceinfo_kernel_cmdline="fw_devlink.sync_state=timeout deferred_probe_timeout=300 cma=256M"
+
+# Bootloader related
+deviceinfo_flash_method="fastboot"
+deviceinfo_generate_bootimg="true"
+deviceinfo_bootimg_qcdt="false"
+deviceinfo_header_version="2"
+deviceinfo_flash_pagesize="4096"
+deviceinfo_flash_offset_base="0x00000000"
+deviceinfo_flash_offset_kernel="0x00008000"
+deviceinfo_flash_offset_ramdisk="0x01000000"
+deviceinfo_flash_offset_second="0x00000000"
+deviceinfo_flash_offset_tags="0x00000100"
+deviceinfo_flash_offset_dtb="0x01f00000"
+deviceinfo_rootfs_image_sector_size="4096"
+deviceinfo_flash_sparse="true"
+deviceinfo_flash_fastboot_partition_rootfs="userdata"
+deviceinfo_flash_fastboot_partition_kernel="boot"
+deviceinfo_flash_fastboot_partition_vbmeta="vbmeta"
+deviceinfo_flash_kernel_on_update="true"

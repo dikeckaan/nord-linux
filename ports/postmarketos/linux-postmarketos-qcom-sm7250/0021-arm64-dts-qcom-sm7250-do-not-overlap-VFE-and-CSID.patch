@@ -1,0 +1,33 @@
+From f2da0cc27419ba06ca2fef1581d3b7f01618a526 Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Tue, 1 Dec 2026 22:52:56 +0000
+Subject: [PATCH] arm64: dts: qcom: sm7250: do not overlap the VFE and CSID
+ register ranges
+
+The VFE (IFE) 0 and 1 ranges were 0x5200 long, which runs into the CSID
+right after each of them (0xacb3000, 0xacba000), so camss fails to probe
+with "can not request region 0xacb3000" (-EBUSY). The Titan 175 VFE
+(vfe_ops_170) only touches the first 0x4000 bytes; sdm845, which has the
+same layout, uses 0x4000 too.
+---
+ arch/arm64/boot/dts/qcom/sm7250.dtsi | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm7250.dtsi b/arch/arm64/boot/dts/qcom/sm7250.dtsi
+index 31de3b6e9..444ab19d2 100644
+--- a/arch/arm64/boot/dts/qcom/sm7250.dtsi
++++ b/arch/arm64/boot/dts/qcom/sm7250.dtsi
+@@ -1143,8 +1143,8 @@ camss: isp@acb3000 {
+ 			      <0x0 0x0ace2000 0x0 0x2000>,
+ 			      <0x0 0x0ace4000 0x0 0x2000>,
+ 			      <0x0 0x0ace6000 0x0 0x2000>,
+-			      <0x0 0x0acaf000 0x0 0x5200>,
+-			      <0x0 0x0acb6000 0x0 0x5200>,
++			      <0x0 0x0acaf000 0x0 0x4000>,
++			      <0x0 0x0acb6000 0x0 0x4000>,
+ 			      <0x0 0x0acc4000 0x0 0x4000>;
+ 			reg-names = "csid0",
+ 				    "csid1",
+-- 
+2.53.0
+

@@ -1,0 +1,26 @@
+From 79e28b6172cdaf7a4ef9d755b1e0c5b01d6fac3d Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Wed, 2 Dec 2026 17:16:48 +0000
+Subject: [PATCH] arm64: dts: qcom: avicii: connect the RX macro AUX output to
+ the WCD9380
+
+As in downstream lito-audio-overlay.dtsi (IN3_AUX <- AUX_OUT).
+---
+ arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts b/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
+index 393c6afea..a8b03e74e 100644
+--- a/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
++++ b/arch/arm64/boot/dts/qcom/sm7250-oneplus-avicii.dts
+@@ -1298,6 +1298,7 @@ &sound {
+ 	audio-routing =
+ 		"IN1_HPHL", "HPHL_OUT",
+ 		"IN2_HPHR", "HPHR_OUT",
++		"IN3_AUX", "AUX_OUT",
+ 		"AMIC1", "MIC BIAS1",
+ 		"AMIC2", "MIC BIAS2",
+ 		"AMIC3", "MIC BIAS3",
+-- 
+2.53.0
+

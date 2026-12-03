@@ -1,0 +1,120 @@
+#!/usr/bin/python3
+"""Bring up the OnePlus Nord's WCN3991 Bluetooth controller.
+
+1. hci_uart_qca probes at ~0.6 s, before the controller answers, and gives up after its retries
+   ("Reading QCA version information failed (-110)"); probing it again later works.
+2. The controller has no BD address of its own (Android gets it from the bootloader), so the kernel
+   leaves it unconfigured. Give it a stable, locally administered address derived from the device
+   serial number.
+
+Talks to the kernel's Bluetooth management socket directly: btmgmt does not exit without a tty.
+"""
+import hashlib
+import os
+import re
+import socket
+import struct
+import sys
+import time
+
+DRV = "/sys/bus/serial/drivers/hci_uart_qca"
+DEV = "serial0-0"
+
+BTPROTO_HCI = 1
+HCI_CHANNEL_CONTROL = 3
+HCI_DEV_NONE = 0xFFFF
+MGMT_INDEX_NONE = 0xFFFF
+MGMT_EV_CMD_COMPLETE = 0x0001
+MGMT_EV_CMD_STATUS = 0x0002
+MGMT_OP_READ_INDEX_LIST = 0x0003
+MGMT_OP_READ_UNCONF_INDEX_LIST = 0x0036
+MGMT_OP_SET_PUBLIC_ADDRESS = 0x0039
+
+
+def log(msg):
+    print(f"nord-bluetooth: {msg}", flush=True)
+
+
+def mgmt(op, index=MGMT_INDEX_NONE, params=b""):
+    s = socket.socket(socket.AF_BLUETOOTH, socket.SOCK_RAW, BTPROTO_HCI)
+    try:
+        s.bind((HCI_DEV_NONE, HCI_CHANNEL_CONTROL))
+        s.settimeout(5)
+        s.send(struct.pack("<HHH", op, index, len(params)) + params)
+        while True:
+            data = s.recv(1024)
+            ev, _idx, _plen = struct.unpack_from("<HHH", data)
+            if ev in (MGMT_EV_CMD_COMPLETE, MGMT_EV_CMD_STATUS):
+                rop, status = struct.unpack_from("<HB", data, 6)
+                if rop == op:
+                    return status, data[9:]
+    finally:
+        s.close()
+
+
+def index_list(op):
+    status, rp = mgmt(op)
+    if status:
+        return []
+    (n,) = struct.unpack_from("<H", rp)
+    return list(struct.unpack_from(f"<{n}H", rp, 2))
+
+
+def configured():
+    return index_list(MGMT_OP_READ_INDEX_LIST)
+
+
+def unconfigured():
+    return index_list(MGMT_OP_READ_UNCONF_INDEX_LIST)
+
+
+def address():
+    cmdline = open("/proc/cmdline").read()
+    m = re.search(r"androidboot\.serialno=([0-9A-Za-z]+)", cmdline)
+    seed = m.group(1) if m else open("/etc/machine-id").read().strip()
+    h = hashlib.sha256(f"{seed}-bt".encode()).digest()
+    # locally administered, unicast
+    return bytes([0x02]) + h[:5]
+
+
+def reprobe():
+    if os.path.exists(f"{DRV}/{DEV}"):
+        open(f"{DRV}/unbind", "w").write(DEV)
+        time.sleep(1)
+    open(f"{DRV}/bind", "w").write(DEV)
+    for _ in range(20):
+        if configured() or unconfigured():
+            return
+        time.sleep(1)
+
+
+def main():
+    for attempt in range(1, 4):
+        if configured():
+            log(f"controller ready (hci{configured()[0]})")
+            return 0
+        unconf = unconfigured()
+        if not unconf:
+            log(f"controller not set up, probing it again (try {attempt})")
+            reprobe()
+            unconf = unconfigured()
+        for idx in unconf:
+            addr = address()
+            log(f"hci{idx}: setting address {':'.join(f'{b:02X}' for b in addr)}")
+            # mgmt takes the address little-endian
+            status, _ = mgmt(MGMT_OP_SET_PUBLIC_ADDRESS, idx, addr[::-1])
+            if status:
+                log(f"hci{idx}: set public address failed, status {status:#x}")
+        for _ in range(10):
+            if configured():
+                break
+            time.sleep(1)
+    if configured():
+        log(f"controller ready (hci{configured()[0]})")
+        return 0
+    log("controller still not configured")
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

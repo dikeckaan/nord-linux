@@ -1,0 +1,131 @@
+# Maintainer: Abdurrahman Kaan Dikeç <dikeckaan@gmail.com>
+_flavor="postmarketos-qcom-sm7250"
+pkgname=linux-$_flavor
+pkgver=7.3_rc7
+pkgrel=0
+pkgdesc="Mainline kernel with SM7250 (Snapdragon 765G) and OnePlus Nord patches"
+arch="aarch64"
+_carch="arm64"
+url="https://github.com/dikeckaan/nord-linux"
+license="GPL-2.0-only"
+options="!strip !check !tracedeps
+	pmb:cross-native
+	pmb:kconfigcheck-community
+	"
+makedepends="
+	bash
+	bison
+	clang
+	elfutils-dev
+	findutils
+	flex
+	installkernel
+	linux-headers
+	lld
+	llvm
+	openssl-dev
+	pahole
+	perl
+	python3
+	zstd
+"
+
+_tag="${pkgver/_/-}"
+_tag="${_tag/.0-rc/-rc}"
+_config="config-$_flavor.$arch"
+
+# The base is Linus' tag; the patches are lazybrar's avicii-mainline series
+# (SoC and board support) and the nord-linux series on top of it.
+source="
+	https://git.kernel.org/torvalds/t/linux-$_tag.tar.gz
+	$_config
+	0001-avicii-bindings.patch
+	0002-avicii-clk.patch
+	0003-avicii-pinctrl.patch
+	0004-avicii-interconnect.patch
+	0005-avicii-soc-pm.patch
+	0006-avicii-ufs.patch
+	0007-avicii-display.patch
+	0008-avicii-iommu.patch
+	0009-avicii-power.patch
+	0010-avicii-touch.patch
+	0011-avicii-remoteproc.patch
+	0012-avicii-audio.patch
+	0013-avicii-media.patch
+	0014-avicii-dts.patch
+	0015-net-ipa-add-SM7250-IPA-v4.7-with-lito-memory-layout.patch
+	0016-arm64-dts-qcom-sm7250-add-IPA-avicii-enable-it.patch
+	0017-drm-panel-ams644vk04-make-the-DSC-output-work-like-downstream.patch
+	0018-drm-msm-dpu-restore-the-interrupt-enables-on-runtime-resume.patch
+	0019-arm64-dts-qcom-avicii-TFA9874-reset-is-active-high.patch
+	0020-arm64-dts-qcom-avicii-add-the-WCD9380-codec.patch
+	0021-arm64-dts-qcom-sm7250-do-not-overlap-VFE-and-CSID.patch
+	0022-arm64-dts-qcom-avicii-Bluetooth-is-WCN3991.patch
+	0023-arm64-dts-qcom-avicii-add-the-PN553-NFC-controller.patch
+	0024-soc-qcom-OPLUS-sensor-devinfo-for-the-SSC.patch
+	0025-arm64-dts-qcom-avicii-fix-the-Bluetooth-UART-wakeup.patch
+	0026-Bluetooth-qca-allow-running-without-in-band-sleep.patch
+	0027-NFC-nxp-nci-activate-the-proprietary-extensions.patch
+	0028-wifi-ath10k-coredump_destroy-with-coredump-disabled.patch
+	0029-arm64-dts-qcom-sm7250-add-the-RPMh-sleep-stats.patch
+	0030-wifi-ath10k-make-the-firmware-idle-power-save-configurable.patch
+	0031-net-ipa-keep-IPA-powered-while-the-modem-boots.patch
+	0032-arm64-dts-qcom-avicii-mux-the-LPASS-DMIC-pins.patch
+	0033-pinctrl-qcom-lpass-lpi-add-SM7250-fix-the-Nord-s-Sou.patch
+	0034-arm64-dts-qcom-avicii-power-the-digital-mics-from-th.patch
+	0035-arm64-dts-qcom-avicii-capture-the-digital-mics-throu.patch
+	0036-arm64-dts-qcom-avicii-connect-the-RX-macro-AUX-outpu.patch
+	0037-ASoC-qcom-qdsp6-add-q6voice-for-call-audio-with-code.patch
+	0038-arm64-dts-qcom-sm7250-avicii-add-the-QDSP6-voice-ser.patch
+	0039-ASoC-qcom-sm8250-capture-the-VA-macro-mics-mono.patch
+	0040-arm64-dts-qcom-avicii-ramoops-ECC.patch
+	0041-soundwire-qcom-program-the-stream-synchronization-po.patch
+	0042-remoteproc-qcom-pas-take-the-proxy-votes-for-the-shu.patch
+	0043-ASoC-tfa9874-switch-the-amplifier-with-the-stream-mu.patch
+	0044-power-supply-qcom-pm7250b-charge-on-USB-enable-bit-J.patch
+	0045-pinctrl-qcom-sm7250-claim-eGPIO-pins-when-muxing-them.patch
+	0046-arm64-dts-qcom-sm7250-oneplus-avicii-HI846-at-0x22-in-TITAN_TOP.patch
+	0047-media-i2c-hi846-pick-a-mode-the-lane-count-supports.patch
+	0048-media-i2c-hi846-do-not-return-1-from-s_ctrl.patch
+	0049-media-qcom-camss-C-PHY-on-SM7250.patch
+	0050-arm64-dts-qcom-sm7250-oneplus-avicii-front-camera-IMX616.patch
+	0051-media-i2c-Sony-IMX586-IMX616-with-firmware-provided-settings.patch
+	0052-arm64-dts-qcom-sm7250-oneplus-avicii-main-camera-IMX586.patch
+	0053-media-qcom-camss-CSIPHY-clock-for-C-PHY-from-the-symbol-rate.patch
+	0054-media-i2c-GalaxyCore-GC5035-sensor-driver.patch
+	0055-arm64-dts-qcom-sm7250-oneplus-avicii-macro-camera-GC.patch
+	0056-media-i2c-gc5035-orientation-and-rotation-controls.patch
+	0057-media-i2c-gc5035-report-the-pixel-array-through-get_.patch
+	0058-arm64-dts-qcom-sm7250-oneplus-avicii-ultrawide-camer.patch
+"
+builddir="$srcdir/linux-$_tag"
+
+prepare() {
+	default_prepare
+	cp "$srcdir/$_config" .config
+}
+
+build() {
+	unset LDFLAGS
+	make ARCH="$_carch" LLVM=1 LOCALVERSION= olddefconfig
+	make ARCH="$_carch" LLVM=1 LOCALVERSION= \
+		KBUILD_BUILD_VERSION="$((pkgrel + 1))-$_flavor"
+}
+
+package() {
+	install -Dm644 "$builddir/arch/$_carch/boot/Image.gz" \
+		"$pkgdir/boot/vmlinuz"
+
+	make modules_install dtbs_install \
+		ARCH="$_carch" LLVM=1 \
+		LOCALVERSION= \
+		INSTALL_MOD_PATH="$pkgdir" \
+		INSTALL_MOD_STRIP=1 \
+		INSTALL_DTBS_PATH="$pkgdir/boot/dtbs"
+	rm -f "$pkgdir"/lib/modules/*/build "$pkgdir"/lib/modules/*/source
+
+	install -D "$builddir/include/config/kernel.release" \
+		"$pkgdir/usr/share/kernel/$_flavor/kernel.release"
+}
+
+sha512sums="SKIP"
