@@ -20,6 +20,7 @@ This is not a ready-to-flash ROM. There is no installable image yet: you build t
 [*]Sensors: accelerometer, light, proximity, compass (Qualcomm Sensor Core via hexagonrpcd + libssc), auto-rotate
 [*]NFC tag detection (PN553)
 [*]Speaker, microphones, vibration, alert slider, volume keys
+[*]Rear ultrawide camera (HI846) through libcamera/PipeWire, e.g. GNOME Snapshot
 [*]Battery gauge and charging
 [*]Automatic recovery from modem firmware crashes (Wi-Fi reconnects by itself)
 [*]Docker
@@ -28,7 +29,7 @@ This is not a ready-to-flash ROM. There is no installable image yet: you build t
 
 [SIZE=5][B]What does not work (yet)[/B][/SIZE]
 [LIST]
-[*]Cameras (camera PMIC does not come up; no mainline sensor drivers for IMX586/IMX616)
+[*]Main and front cameras (no mainline drivers for IMX586/IMX616); the rear ultrawide works
 [*]Fingerprint (only reachable from a TrustZone app: not possible on mainline)
 [*]Suspend (disabled for now: GPU hang)
 [*]Hardware video decoding
