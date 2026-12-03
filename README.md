@@ -18,7 +18,7 @@ Mainline Linux (7.3) and Ubuntu 26.04 with the Phosh mobile shell on the **OnePl
 | Wi-Fi (WCN3990, ath10k_snoc) | works; after an idle second the first frame waits for the next beacon (about 103 ms, both directions) and downloads reach a third of another client on the same AP. Android (qcacld, same firmware and AP) does not show it. Ruled out on Linux: power save, the firmware's idle_ps and QPower, U-APSD, background scans, CPU load |
 | Bluetooth (WCN3991) | works (in-band sleep off, see patch 0012) |
 | Modem: SIM, LTE/5G NSA registration, ModemManager over QRTR | works |
-| Mobile data (IPA v4.7, rmnet) | works |
+| Mobile data (IPA v4.7, rmnet) | works, also next to the VoLTE bearer (needs 81voltd rebuilt with `tools/build-81voltd.sh`: it pins the IMS bearer to the modem's `ims` profile, otherwise both calls land on the default profile and the second fails with `call-already-present`) |
 | Calls | work: earpiece (default) or loudspeaker, and the microphone, through the QDSP6 voice services (q6voice, `nord-callaudio`); the call screen's speaker and mute buttons go through `nord-callaudio-dbus` (in place of callaudiod); the earpiece sounds a little crackly |
 | VoLTE (IMS) | registers (voice, SMS and video services on Vodafone TR) through `81voltd`, which serves the modem's IMS data service and brings up the `ims` bearer through ModemManager. Needs ModemManager with the upstream netlink fix (`tools/build-modemmanager.sh`: 1.25.95 crashes on the second multiplexed bearer) |
 | SMS | via ModemManager / Chatty |
@@ -41,8 +41,8 @@ Mainline Linux (7.3) and Ubuntu 26.04 with the Phosh mobile shell on the **OnePl
 | Cameras | camss probes; the PM8008 camera PMIC does not come up under Linux, and there are no mainline drivers for the IMX586 / IMX616 sensors |
 | Fingerprint (Goodix, behind TrustZone) | not possible on mainline: the sensor is only reachable from a QSEE trusted app |
 | Suspend (s2idle) | disabled: a GPU job submitted while tasks freeze hangs the GPU |
-| Modem first boot after power-on | stalls about half of the time; `nord-modem` restarts it (adds ~15 s) |
-| Modem restart after the first 25 s of a boot | used to hang the SoC (the TrustZone shutdown ran without the proxy votes once `sync_state` had dropped the boot-time ones); fixed by patch 0028. A restart right after a stop can still crash the modem firmware, and the restarted modem may stall a few times before it comes up |
+| Modem first boot after power-on | used to stall about half of the time (`nord-modem` restarts it, adding ~15 s); not seen in the last 20 boots |
+| Modem restart after the first 25 s of a boot | used to hang the SoC (the TrustZone shutdown ran without the proxy votes once `sync_state` had dropped the boot-time ones); fixed by patch 0028, with a DDR bandwidth vote around the shutdown and on the MPSS node (0031, 0032). Stopping and restarting the modem two minutes into a boot, with Wi-Fi up, works; the stalled-modem case those two patches aim at has not recurred to be tested. ModemManager may need a restart after a manual modem restart (`nord-modem-guard` does that after a crash) |
 | Hardware video decoding (venus) | does not probe. The firmware (VIDEO.IR.1.2) boots and answers SYS_INIT, then stops answering commands, so power collapse and buffer allocation time out |
 | KVM | not possible: Qualcomm's hypervisor keeps EL2 |
 | Idle power | about 60 mA with the screen off (short measurement); no suspend, so far from Android |
@@ -105,7 +105,7 @@ kernel/build.sh && kernel/mkboot.sh
    `nordroot` partition with `tools/gpt-userdata` (only userdata's end moves; both GPT copies
    are rewritten).
 3. Create an Ubuntu 26.04 arm64 root on `nordroot` (`device/` has the chroot scripts we used),
-   install Phosh, GDM, ModemManager (rebuilt with `tools/build-modemmanager.sh`), 81voltd, NetworkManager, hexagonrpcd and the packages from
+   install Phosh, GDM, ModemManager (rebuilt with `tools/build-modemmanager.sh`), 81voltd (rebuilt with `tools/build-81voltd.sh`), NetworkManager, hexagonrpcd and the packages from
    `tools/build-sensors.sh`, and copy `rootfs/overlay/` over it.
 4. From fastboot: `fastboot erase dtbo_a && fastboot flash boot_a kernel/out/nord-boot.img && fastboot set_active a && fastboot reboot`.
 5. Later updates from the running system: `kernel/flash-live.sh`, modules with

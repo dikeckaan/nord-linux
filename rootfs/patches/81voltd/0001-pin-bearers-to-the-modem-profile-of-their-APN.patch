@@ -1,0 +1,74 @@
+diff --git a/qvd-modem.c b/qvd-modem.c
+index 5e839c8..dd0f744 100644
+--- a/qvd-modem.c
++++ b/qvd-modem.c
+@@ -187,6 +187,53 @@ static void on_modem_props_changed(GDBusProxy *modem,
+ 	g_variant_unref(prop);
+ }
+ 
++/*
++ * Pin the bearer to the modem profile that carries its APN. With only the
++ * APN, the modem starts the call on its default profile (the internet one)
++ * and overrides the APN; a second call on that profile, such as the user's
++ * mobile data next to the IMS bearer, then fails with "call-already-present"
++ * (seen with ModemManager 1.25 on a Qualcomm SM7250 over QRTR).
++ */
++static void set_profile_for_apn(QVDModem *ctx, MMBearerProperties *props)
++{
++	g_autoptr(GDBusObject) obj = NULL;
++	g_autoptr(GError) err = NULL;
++	MMModem3gppProfileManager *pm;
++	GList *profiles = NULL, *l;
++	const gchar *apn = mm_bearer_properties_get_apn(props);
++
++	if (apn == NULL || mm_bearer_properties_get_profile_id(props) != MM_3GPP_PROFILE_ID_UNKNOWN)
++		return;
++
++	obj = g_dbus_object_manager_get_object(G_DBUS_OBJECT_MANAGER(ctx->manager),
++					       mm_modem_get_path(ctx->modem));
++	if (obj == NULL)
++		return;
++
++	pm = mm_object_peek_modem_3gpp_profile_manager(MM_OBJECT(obj));
++	if (pm == NULL)
++		return;
++
++	if (!mm_modem_3gpp_profile_manager_list_sync(pm, NULL, &profiles, &err)) {
++		g_warning("Could not list modem profiles: %s", err->message);
++		return;
++	}
++
++	for (l = profiles; l != NULL; l = l->next) {
++		MM3gppProfile *profile = l->data;
++		const gchar *papn = mm_3gpp_profile_get_apn(profile);
++
++		if (papn != NULL && !g_ascii_strcasecmp(papn, apn)) {
++			mm_bearer_properties_set_profile_id(props, mm_3gpp_profile_get_profile_id(profile));
++			g_info("Using modem profile %d for APN %s",
++			       mm_3gpp_profile_get_profile_id(profile), apn);
++			break;
++		}
++	}
++
++	g_list_free_full(profiles, g_object_unref);
++}
++
+ static void on_object_added(QVDConnection *conn,
+ 			    GDBusObject *object,
+ 			    gpointer data)
+@@ -220,6 +267,7 @@ static void on_object_added(QVDConnection *conn,
+ 
+ 		for (i = 0; i < ctx->pending_bearers->len; i++) {
+ 			pending = ctx->pending_bearers->pdata[i];
++			set_profile_for_apn(ctx, pending->props);
+ 			mm_modem_create_bearer(ctx->modem, pending->props, NULL, create_bearer_ready, pending->task);
+ 			g_object_unref(pending->props);
+ 		}
+@@ -437,6 +485,7 @@ QVDConnection *qvd_modem_get_connection(QVDModem *ctx,
+ 
+ 			g_ptr_array_add(ctx->pending_bearers, pending);
+ 		} else {
++			set_profile_for_apn(ctx, props);
+ 			mm_modem_create_bearer(ctx->modem, props, NULL, create_bearer_ready, task);
+ 			g_object_unref(props);
+ 		}
