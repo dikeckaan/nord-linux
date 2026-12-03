@@ -41,7 +41,7 @@ Mainline Linux (7.3) and Ubuntu 26.04 with the Phosh mobile shell on the **OnePl
 | Cameras | the rear ultrawide (Hynix HI846, 8 MP) works through libcamera's simple pipeline and software ISP: PipeWire offers it as "Built-in Back Camera" (GNOME Snapshot), 1624x1224 at ~15 fps, no tuning yet. The PM8008 camera PMIC comes up since patch 0033 (its reset pin is an eGPIO). The main IMX586 and the front IMX616 have no mainline drivers; the macro and depth sensors are not described yet |
 | Fingerprint (Goodix, behind TrustZone) | not possible on mainline: the sensor is only reachable from a QSEE trusted app |
 | Suspend (s2idle) | disabled: a GPU job submitted while tasks freeze hangs the GPU |
-| Modem first boot after power-on | stalls now and then; `nord-modem` restarts it (adds 25 s per try). Stopping a stalled modem after the interconnects forced `sync_state` hung the SoC, so that is delayed to ~135 s (`deferred_probe_timeout=120`): three restarts in one boot went through |
+| Modem first boot after power-on | stalls now and then; `nord-modem` restarts it (adds 25 s per try). Stopping a stalled modem after the interconnects forced `sync_state` hangs the SoC, so that is delayed to ~316 s (`deferred_probe_timeout=300`) and `nord-modem` makes no stop after 290 s (in 6 test boots: 3 stalled, up to 4 tries) |
 | Modem restart after the first 25 s of a boot | used to hang the SoC (the TrustZone shutdown ran without the proxy votes once `sync_state` had dropped the boot-time ones); fixed by patch 0028. Stopping and restarting a running modem two minutes into a boot, with Wi-Fi up, works. A stalled modem must be stopped before the forced `sync_state` (see above). ModemManager may need a restart after a manual modem restart (`nord-modem-guard` does that after a crash) |
 | Hardware video decoding (venus) | does not probe. The firmware (VIDEO.IR.1.2) boots and answers SYS_INIT, then stops answering commands, so power collapse and buffer allocation time out |
 | KVM | not possible: Qualcomm's hypervisor keeps EL2 |
@@ -79,6 +79,11 @@ and the Qualcomm daemons at them.
 - `device/` – first-stage scripts that set Ubuntu up in a chroot from Android
 
 Not in git: partition backups, firmware pulled from the phone, build output.
+
+Optional add-ons live in `private/<name>/`, each its own (private) repository, ignored here:
+`kernel/build.sh` applies their `kernel/patches/` after ours and builds their `drivers/` as
+out-of-tree modules into `modules.tar.gz`. The camera sensor drivers whose settings come from
+the phone's vendor partition are kept that way.
 
 ## Building
 

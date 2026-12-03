@@ -13,3 +13,4 @@ tools/campower/*.mod*
 tools/campower/.*.cmd
 tools/campower/modules.order
 tools/campower/Module.symvers
+private/

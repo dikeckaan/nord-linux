@@ -2,6 +2,8 @@
 # Build the mainline kernel for OnePlus Nord (avicii) inside the nord-kbuild container.
 # Source tree and objects live in the nord-ksrc Docker volume (case-sensitive filesystem).
 # Output: kernel/out/{Image.gz,sm7250-oneplus-avicii.dtb,config}
+# Optional add-ons in private/<name>/ (separate repositories, not in this one; see README):
+# kernel/patches/*.patch are applied after ours, drivers/ is built as out-of-tree modules.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(dirname "$HERE")
@@ -17,6 +19,7 @@ docker run --rm -i \
   -v nord-ksrc:/src \
   -v "$ROOT/third_party/avicii-mainline:/upstream:ro" \
   -v "$HERE:/nord" \
+  -v "$ROOT/private:/private:ro" \
   -e TAG="$TAG" nord-kbuild bash -s <<'EOF'
 set -euo pipefail
 cd /src
@@ -30,7 +33,9 @@ base=$(git rev-list --max-parents=0 HEAD | tail -1)
 git reset -q --hard "$base"
 for p in /upstream/patches/*.patch; do git apply --index "$p"; done
 git commit -qm "avicii-mainline patches"
-for p in /nord/patches/*.patch; do [ -e "$p" ] || continue; echo "applying $(basename $p)"; git am -q "$p"; done
+for p in /nord/patches/*.patch /private/*/kernel/patches/*.patch; do
+	[ -e "$p" ] || continue; echo "applying $p"; git am -q "$p"
+done
 O=/src/out
 mkdir -p $O
 # LOCALVERSION= (set but empty) stops setlocalversion from appending "+" for the git tree, so the
@@ -41,6 +46,14 @@ ARCH=arm64 scripts/kconfig/merge_config.sh -m -O $O $O/.config /upstream/config/
 mk olddefconfig
 mk -j"$(nproc)" Image.gz qcom/sm7250-oneplus-avicii.dtb modules
 rm -rf $O/modroot; mk INSTALL_MOD_PATH=$O/modroot INSTALL_MOD_STRIP=1 modules_install
+# out-of-tree modules of the private add-ons, built from a copy (the mount is read-only)
+for d in /private/*/drivers; do
+	[ -e "$d/Makefile" ] || continue
+	w=/src/ext/$(basename "$(dirname "$d")"); rm -rf "$w"; mkdir -p "$w"; cp -r "$d"/. "$w"/
+	echo "building modules in $d"
+	mk M="$w" modules
+	mk M="$w" INSTALL_MOD_PATH=$O/modroot INSTALL_MOD_STRIP=1 INSTALL_MOD_DIR=extra modules_install
+done
 rm -f $O/modroot/lib/modules/*/build $O/modroot/lib/modules/*/source  # before the move below
 # usrmerged rootfs: ship usr/lib/modules so extracting at / never touches the /lib symlink
 mkdir -p $O/modroot/usr && mv $O/modroot/lib $O/modroot/usr/lib
