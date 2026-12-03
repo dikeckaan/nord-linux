@@ -64,14 +64,17 @@ Booted on the phone from the image:
   (from Ubuntu's netplan files), SSH, ModemManager; the system compositor
   (lomiri-system-compositor, Mir 1.8 with mesa-kms) runs on the Adreno 620 with Mesa freedreno
   (`GL renderer: FD620`, OpenGL ES 3.2).
-- does not work: Lomiri. It runs as a Wayland client of the system compositor
-  (`MIR_SERVER_WAYLAND_HOST=/run/wayland-syscomp`), and Mesa's Wayland EGL platform cannot start on
-  that connection (`Failed to initialise EGLDisplay: EGL_NOT_INITIALIZED`): the system compositor
-  logs `No EGL_WL_bind_wayland_display support` (Mesa 26.2 does not offer it on this display) and
-  Mir 1.8 has no `linux-dmabuf`, the other way a Mesa client shares buffers. On Halium devices the
-  Android EGL takes this path instead, so this affects the mainline (Mesa) devices of 26.04, the
-  PinePhone included. This is to be raised with UBports: either the system compositor gains
-  `linux-dmabuf`, or mainline devices run Lomiri on KMS directly without a system compositor.
+- Lomiri: under lightdm it runs as a Wayland client of the system compositor
+  (`MIR_SERVER_WAYLAND_HOST=/run/wayland-syscomp`) and Mesa cannot start its EGL there
+  (`EGL_NOT_INITIALIZED`): the system compositor (Mir 1.8) has no `linux-dmabuf` and Mesa 26
+  no `EGL_WL_bind_wayland_display`. On Halium devices the Android EGL takes this path. Lomiri itself
+  is built on Mir 2.28, whose `gbm-kms` platform drives the display directly, so the image runs
+  Lomiri on KMS without the system compositor: `nord-lomiri-session.service` opens a logind
+  session of phablet on tty1 (in place of lightdm) and starts `ubuntu-touch-session`, and drop-ins
+  for the Lomiri units select `mir:gbm-kms` for display and rendering (`ports/ubuntu-touch/overlay`).
+  Lomiri comes up from boot on the Adreno 620 (first-start wizard, indicators). logind leaves the
+  power key to repowerd (`HandlePowerKey=ignore`): a press while Lomiri was starting powered the
+  phone off. Other mainline (Mesa) devices on 26.04, the PinePhone included, need the same.
 
 What the image needed on top of the PDK rootfs (all in `tools/ut-build.sh`): our modules, the
 Qualcomm modem daemons and ModemManager, Mir's `gbm-kms` platform, libhybris taken out of the EGL

@@ -1,0 +1,27 @@
+# Ubuntu Touch on a mainline (Mesa) device: Lomiri drives the display itself through Mir's
+# gbm-kms platform, without lomiri-system-compositor, in a logind session of phablet on tty1.
+# Replaces lightdm, whose Mir seat nests Lomiri in the system compositor.
+[Unit]
+Description=Lomiri session on KMS
+After=systemd-user-sessions.service plymouth-quit-wait.service getty@tty1.service
+Conflicts=getty@tty1.service lightdm.service
+
+[Service]
+User=phablet
+PAMName=login
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+StandardInput=tty-fail
+StandardOutput=journal
+StandardError=journal
+UtmpIdentifier=tty1
+UtmpMode=user
+Environment=XDG_SESSION_TYPE=wayland XDG_SESSION_CLASS=user XDG_SESSION_DESKTOP=ubuntu-touch DESKTOP_SESSION=ubuntu-touch
+WorkingDirectory=~
+ExecStart=/usr/bin/ubuntu-touch-session
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=graphical.target
