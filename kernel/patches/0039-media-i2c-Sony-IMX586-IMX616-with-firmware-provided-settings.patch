@@ -1,6 +1,6 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: build <build@nord>
-Date: Thu, 3 Dec 2026 11:29:01 +0000
+Date: Thu, 3 Dec 2026 11:42:48 +0000
 Subject: [PATCH] media: i2c: Sony IMX586/IMX616 with firmware-provided
  settings
 
@@ -16,8 +16,8 @@ probe is deferred until it is made.
 ---
  drivers/media/i2c/Kconfig          |  12 +
  drivers/media/i2c/Makefile         |   1 +
- drivers/media/i2c/sony-fw-sensor.c | 699 +++++++++++++++++++++++++++++
- 3 files changed, 712 insertions(+)
+ drivers/media/i2c/sony-fw-sensor.c | 730 +++++++++++++++++++++++++++++
+ 3 files changed, 743 insertions(+)
  create mode 100644 drivers/media/i2c/sony-fw-sensor.c
 
 diff --git a/drivers/media/i2c/Kconfig b/drivers/media/i2c/Kconfig
@@ -57,10 +57,10 @@ index d04bd5724..42eb49322 100644
  obj-$(CONFIG_VIDEO_SAA7127) += saa7127.o
 diff --git a/drivers/media/i2c/sony-fw-sensor.c b/drivers/media/i2c/sony-fw-sensor.c
 new file mode 100644
-index 000000000..92963af99
+index 000000000..615eb2c67
 --- /dev/null
 +++ b/drivers/media/i2c/sony-fw-sensor.c
-@@ -0,0 +1,699 @@
+@@ -0,0 +1,730 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Sony IMX586 / IMX616 image sensors (quad Bayer, SMIA-style registers), as
@@ -145,6 +145,7 @@ index 000000000..92963af99
 +	struct clk *xclk;
 +	struct gpio_desc *reset;
 +	struct regulator_bulk_data supplies[ARRAY_SIZE(sfs_supply_names)];
++	struct regulator *vcustom;	/* optional extra rail (IMX586 module) */
 +	const struct sfs_model *model;
 +
 +	struct cci_reg_sequence *init_regs;
@@ -567,17 +568,28 @@ index 000000000..92963af99
 +	if (ret)
 +		return ret;
 +
-+	ret = clk_prepare_enable(sfs->xclk);
-+	if (ret) {
-+		regulator_bulk_disable(ARRAY_SIZE(sfs->supplies), sfs->supplies);
-+		return ret;
++	if (sfs->vcustom) {
++		ret = regulator_enable(sfs->vcustom);
++		if (ret)
++			goto err_bulk;
 +	}
++
++	ret = clk_prepare_enable(sfs->xclk);
++	if (ret)
++		goto err_custom;
 +
 +	usleep_range(1000, 2000);
 +	gpiod_set_value_cansleep(sfs->reset, 0);
 +	/* XCLR high to the first I2C access */
 +	usleep_range(8000, 10000);
 +	return 0;
++
++err_custom:
++	if (sfs->vcustom)
++		regulator_disable(sfs->vcustom);
++err_bulk:
++	regulator_bulk_disable(ARRAY_SIZE(sfs->supplies), sfs->supplies);
++	return ret;
 +}
 +
 +static int sfs_power_off(struct device *dev)
@@ -586,6 +598,8 @@ index 000000000..92963af99
 +
 +	gpiod_set_value_cansleep(sfs->reset, 1);
 +	clk_disable_unprepare(sfs->xclk);
++	if (sfs->vcustom)
++		regulator_disable(sfs->vcustom);
 +	regulator_bulk_disable(ARRAY_SIZE(sfs->supplies), sfs->supplies);
 +	return 0;
 +}
@@ -658,6 +672,13 @@ index 000000000..92963af99
 +	if (ret)
 +		return dev_err_probe(dev, ret, "cannot get the supplies\n");
 +
++	sfs->vcustom = devm_regulator_get_optional(dev, "vcustom");
++	if (IS_ERR(sfs->vcustom)) {
++		if (PTR_ERR(sfs->vcustom) != -ENODEV)
++			return dev_err_probe(dev, PTR_ERR(sfs->vcustom), "vcustom supply\n");
++		sfs->vcustom = NULL;
++	}
++
 +	sfs->reset = devm_gpiod_get(dev, "reset", GPIOD_OUT_HIGH);
 +	if (IS_ERR(sfs->reset))
 +		return dev_err_probe(dev, PTR_ERR(sfs->reset), "no reset gpio\n");
@@ -666,7 +687,17 @@ index 000000000..92963af99
 +	if (ret)
 +		return ret;
 +
-+	ret = cci_read(sfs->regmap, SFS_REG_MODEL_ID, &id, NULL);
++	/*
++	 * Both sensors sit on the same CCI controller and share the camera
++	 * vdig LDO: right after the other one probed and powered down, the
++	 * first transfer can time out. Try a few times.
++	 */
++	for (i = 0; i < 5; i++) {
++		ret = cci_read(sfs->regmap, SFS_REG_MODEL_ID, &id, NULL);
++		if (ret != -ETIMEDOUT)
++			break;
++		msleep(20);
++	}
 +	if (ret || id != sfs->model->model_id) {
 +		ret = dev_err_probe(dev, ret ?: -ENODEV, "model id 0x%llx, not 0x%04x\n",
 +				    id, sfs->model->model_id);

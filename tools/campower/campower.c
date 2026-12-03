@@ -20,10 +20,10 @@ module_param(dev, charp, 0444);
 static ulong rate = 24000000;
 module_param(rate, ulong, 0444);
 
-static char *names[3] = { "vddio", "vdda", "vddd" };
+static char *names[4] = { "vddio", "vdda", "vddd" };
 static int nnames = 3;
 module_param_array_named(supplies, names, charp, &nnames, 0444);
-static struct regulator *regs[3];
+static struct regulator *regs[4];
 static struct clk *clk;
 static struct gpio_desc *reset;
 static struct device *d;

@@ -1,0 +1,37 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Thu, 3 Dec 2026 11:42:50 +0000
+Subject: [PATCH] media: qcom: camss: CSIPHY clock for C-PHY from the symbol
+ rate
+
+csiphy_set_clock_rates() takes a quarter of the link frequency, the
+D-PHY byte clock. For C-PHY the link frequency is the symbol rate and
+the receiver takes seven symbols per word: the IMX586 at 1.4224 Gsps
+asked for more than the 300 MHz CSIPHY clock ("Pixel clock is too high
+for CSIPHY") although a seventh of it is enough.
+---
+ drivers/media/platform/qcom/camss/camss-csiphy.c | 8 +++++++-
+ 1 file changed, 7 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/media/platform/qcom/camss/camss-csiphy.c b/drivers/media/platform/qcom/camss/camss-csiphy.c
+index 539ac4888..00fb6d56b 100644
+--- a/drivers/media/platform/qcom/camss/camss-csiphy.c
++++ b/drivers/media/platform/qcom/camss/camss-csiphy.c
+@@ -153,7 +153,13 @@ static int csiphy_set_clock_rates(struct csiphy_device *csiphy)
+ 		struct camss_clock *clock = &csiphy->clock[i];
+ 
+ 		if (csiphy->rate_set[i]) {
+-			u64 min_rate = link_freq / 4;
++			/*
++			 * D-PHY: link_freq is half the lane bit rate and the PHY
++			 * takes a byte per lane, so a quarter. C-PHY: link_freq
++			 * is the symbol rate, seven symbols per 16-bit word.
++			 */
++			u64 min_rate = csiphy->cfg.csi2->lane_cfg.cphy ?
++				       div_u64(link_freq, 7) : link_freq / 4;
+ 			long round_rate;
+ 
+ 			camss_add_clock_margin(&min_rate);
+-- 
+2.53.0
+
