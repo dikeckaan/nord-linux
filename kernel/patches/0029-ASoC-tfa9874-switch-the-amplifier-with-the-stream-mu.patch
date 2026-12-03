@@ -1,4 +1,4 @@
-From 878ca489b318c58505f898f8b70e4250558dd33a Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: build <build@nord>
 Date: Wed, 2 Dec 2026 22:14:01 +0000
 Subject: [PATCH] ASoC: tfa9874: switch the amplifier with the stream mute, not
@@ -9,13 +9,15 @@ probes (every session start, so at each boot) without starting it, so the
 class-D stage switched on and off and the speaker clicked whatever the
 alert slider said. Enable AMPE when the stream starts and disable it when
 it stops (mute_unmute_on_trigger); the manager (POWER) still follows
-DAPM. The links are nonatomic, so the I2C writes may sleep.
+DAPM, and clears AMPE around its own power up and down: the stage was
+found enabled in hardware while only PWDN toggled during the probing.
+The links are nonatomic, so the I2C writes may sleep.
 ---
- sound/soc/codecs/tfa9874.c | 67 +++++++++++++++++++++-----------------
- 1 file changed, 38 insertions(+), 29 deletions(-)
+ sound/soc/codecs/tfa9874.c | 70 ++++++++++++++++++++++----------------
+ 1 file changed, 41 insertions(+), 29 deletions(-)
 
 diff --git a/sound/soc/codecs/tfa9874.c b/sound/soc/codecs/tfa9874.c
-index dc957185d..3d933110b 100644
+index dc957185d..39b598caa 100644
 --- a/sound/soc/codecs/tfa9874.c
 +++ b/sound/soc/codecs/tfa9874.c
 @@ -195,9 +195,44 @@ static int tfa9874_dai_hw_params(struct snd_pcm_substream *substream,
@@ -65,7 +67,24 @@ index dc957185d..3d933110b 100644
  };
  
  static struct snd_soc_dai_driver tfa9874_dai = {
-@@ -246,37 +281,11 @@ static int tfa9874_power_event(struct snd_soc_dapm_widget *w,
+@@ -227,6 +262,8 @@ static int tfa9874_power_event(struct snd_soc_dapm_widget *w,
+ 	case SND_SOC_DAPM_PRE_PMU:
+ 		/* vendor: tfa_dsp_v6.c:3964-3967 (TFA_STATE_INIT_CF) */
+ 		regmap_set_bits(regmap, TFA9874_MAN_CTRL, TFA9874_MAN_CTRL_MANSCONF);
++		/* the amplifier stage stays off until the stream starts */
++		regmap_clear_bits(regmap, TFA9874_SYS_CTRL, TFA9874_SYS_CTRL_AMPE);
+ 		regmap_clear_bits(regmap, TFA9874_SYS_CTRL, TFA9874_SYS_CTRL_PWDN);
+ 
+ 		/* vendor: tfa9874_dsp_system_stable(), tfa_init_v6.c:992 */
+@@ -239,6 +276,7 @@ static int tfa9874_power_event(struct snd_soc_dapm_widget *w,
+ 				 val);
+ 		break;
+ 	case SND_SOC_DAPM_POST_PMD:
++		regmap_clear_bits(regmap, TFA9874_SYS_CTRL, TFA9874_SYS_CTRL_AMPE);
+ 		regmap_set_bits(regmap, TFA9874_SYS_CTRL, TFA9874_SYS_CTRL_PWDN);
+ 		break;
+ 	}
+@@ -246,37 +284,11 @@ static int tfa9874_power_event(struct snd_soc_dapm_widget *w,
  	return 0;
  }
  
