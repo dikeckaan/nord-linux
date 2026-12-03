@@ -38,11 +38,11 @@ Mainline Linux (7.3) and Ubuntu 26.04 with the Phosh mobile shell on the **OnePl
 | Area | Status |
 |---|---|
 | Earpiece (WCD9380 EAR over SoundWire) | works (PipeWire route "Earpiece", and calls); the EAR PA scale runs from +6 dB (0) down to -18 dB (16) |
-| Cameras | camss probes; the PM8008 camera PMIC does not come up under Linux, and there are no mainline drivers for the IMX586 / IMX616 sensors |
+| Cameras | the rear ultrawide (Hynix HI846, 8 MP) works through libcamera's simple pipeline and software ISP: PipeWire offers it as "Built-in Back Camera" (GNOME Snapshot), 1624x1224 at ~15 fps, no tuning yet. The PM8008 camera PMIC comes up since patch 0033 (its reset pin is an eGPIO). The main IMX586 and the front IMX616 have no mainline drivers; the macro and depth sensors are not described yet |
 | Fingerprint (Goodix, behind TrustZone) | not possible on mainline: the sensor is only reachable from a QSEE trusted app |
 | Suspend (s2idle) | disabled: a GPU job submitted while tasks freeze hangs the GPU |
-| Modem first boot after power-on | used to stall about half of the time (`nord-modem` restarts it, adding ~15 s); not seen in the last 20 boots |
-| Modem restart after the first 25 s of a boot | used to hang the SoC (the TrustZone shutdown ran without the proxy votes once `sync_state` had dropped the boot-time ones); fixed by patch 0028, with a DDR bandwidth vote around the shutdown and on the MPSS node (0031, 0032). Stopping and restarting the modem two minutes into a boot, with Wi-Fi up, works; the stalled-modem case those two patches aim at has not recurred to be tested. ModemManager may need a restart after a manual modem restart (`nord-modem-guard` does that after a crash) |
+| Modem first boot after power-on | stalls now and then; `nord-modem` restarts it (adds 25 s per try). Stopping a stalled modem after the interconnects forced `sync_state` hung the SoC, so that is delayed to ~135 s (`deferred_probe_timeout=120`): three restarts in one boot went through |
+| Modem restart after the first 25 s of a boot | used to hang the SoC (the TrustZone shutdown ran without the proxy votes once `sync_state` had dropped the boot-time ones); fixed by patch 0028. Stopping and restarting a running modem two minutes into a boot, with Wi-Fi up, works. A stalled modem must be stopped before the forced `sync_state` (see above). ModemManager may need a restart after a manual modem restart (`nord-modem-guard` does that after a crash) |
 | Hardware video decoding (venus) | does not probe. The firmware (VIDEO.IR.1.2) boots and answers SYS_INIT, then stops answering commands, so power collapse and buffer allocation time out |
 | KVM | not possible: Qualcomm's hypervisor keeps EL2 |
 | Idle power | about 60 mA with the screen off (short measurement); no suspend, so far from Android |
@@ -72,7 +72,9 @@ and the Qualcomm daemons at them.
 - `rootfs/overlay/` – everything added to Ubuntu: firmware mounts, modem bring-up and crash
   recovery, Bluetooth bring-up, sensors, Phosh/GDM config, power and logging settings
 - `rootfs/patches/` – patches for Ubuntu packages (hexagonrpcd)
-- `tools/` – `gpt-userdata`, `f2fs-shrink` (partitioning), `regdump`, `sahara-reset.py`
+- `tools/` – `gpt-userdata`, `f2fs-shrink` (partitioning), `regdump`, `sahara-reset.py`, `lp-extents.py`
+  (where the logical partitions sit in `super`, to mount Android's vendor read-only), `campower`
+  (a module that powers a camera sensor from its DT node, for scanning the CCI bus)
   (reboots a phone stuck in Qualcomm crashdump), sensor package builds, idle/battery reports
 - `device/` – first-stage scripts that set Ubuntu up in a chroot from Android
 

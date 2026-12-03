@@ -1,0 +1,38 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Thu, 3 Dec 2026 08:56:43 +0000
+Subject: [PATCH] media: i2c: hi846: do not return 1 from s_ctrl
+
+hi846_set_ctrl() keeps the 1 that pm_runtime_get_if_in_use() returns
+when the sensor is powered, and the exposure and vblank cases only
+store errors in it, so they return 1. That happens in
+__v4l2_ctrl_handler_setup() at stream start: hi846_start_streaming()
+returns 1, hi846_set_stream() takes it as a failure, puts the sensor
+back in standby and powers it off, and returns 1, which camss counts as
+success. The pipeline then streamed with the sensor off and no frame
+ever arrived (OnePlus Nord, kprobes on the return values). Clear ret
+after the runtime PM check.
+---
+ drivers/media/i2c/hi846.c | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/drivers/media/i2c/hi846.c b/drivers/media/i2c/hi846.c
+index bc0049588..30ac358b4 100644
+--- a/drivers/media/i2c/hi846.c
++++ b/drivers/media/i2c/hi846.c
+@@ -1390,6 +1390,12 @@ static int hi846_set_ctrl(struct v4l2_ctrl *ctrl)
+ 	if (!ret || ret == -EAGAIN)
+ 		return 0;
+ 
++	/*
++	 * hi846_write_reg_16() only stores errors: do not hand the 1 from
++	 * pm_runtime_get_if_in_use() back as the result.
++	 */
++	ret = 0;
++
+ 	switch (ctrl->id) {
+ 	case V4L2_CID_ANALOGUE_GAIN:
+ 		ret = hi846_write_reg(hi846, HI846_REG_ANALOG_GAIN, ctrl->val);
+-- 
+2.53.0
+

@@ -1,0 +1,51 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Thu, 3 Dec 2026 08:07:02 +0000
+Subject: [PATCH] pinctrl: qcom: sm7250: claim eGPIO pins when muxing them
+
+The PM8008 camera PMIC never answered on I2C (-ENXIO at 0x08/0x09): its
+reset line, gpio144, read back low while the TLMM drove it high. Its
+control register had egpio_present (bit 11) set and egpio_enable (bit
+12) clear, so the pad stayed with another owner. The vendor driver
+(pinctrl-lito.c) sets egpio_enable whenever it muxes a pin that has
+egpio_present. Describe the bits and enable eGPIO handling: muxing a pin
+now claims it for the TLMM. Setting bit 12 by hand on gpio144 brought
+the PM8008 up (REVID 0x51, subtype 0x2c).
+
+No SM7250 pin lists an eGPIO function, so egpio_func is a virtual
+function number past the table, and nothing gives a pin away.
+---
+ drivers/pinctrl/qcom/pinctrl-sm7250.c | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+
+diff --git a/drivers/pinctrl/qcom/pinctrl-sm7250.c b/drivers/pinctrl/qcom/pinctrl-sm7250.c
+index c1711ec6a..87db310a8 100644
+--- a/drivers/pinctrl/qcom/pinctrl-sm7250.c
++++ b/drivers/pinctrl/qcom/pinctrl-sm7250.c
+@@ -61,6 +61,8 @@ enum {
+ 		.intr_polarity_bit = 1,			\
+ 		.intr_detection_bit = 2,		\
+ 		.intr_detection_width = 2,		\
++		.egpio_enable = 12,			\
++		.egpio_present = 11,			\
+ 	}
+ 
+ #define SDC_QDSD_PINGROUP(pg_name, _tile, ctl, pull, drv) \
+@@ -1693,6 +1695,14 @@ static const struct msm_pinctrl_soc_data sm7250_tlmm = {
+ 	.wakeirq_map = sm7250_pdc_map,
+ 	.nwakeirq_map = ARRAY_SIZE(sm7250_pdc_map),
+ 	.wakeirq_dual_edge_errata = true,
++	/*
++	 * eGPIO: pins with egpio_present (bit 11) can be owned by another
++	 * subsystem until egpio_enable (bit 12) hands them to the TLMM. The
++	 * vendor kernel sets egpio_enable whenever it muxes such a pin. No pin
++	 * here lists an eGPIO function, so use a virtual function number past
++	 * the table: muxing claims the pin, and nothing gives it away.
++	 */
++	.egpio_func = 10,
+ };
+ 
+ static int sm7250_tlmm_probe(struct platform_device *pdev)
+-- 
+2.53.0
+

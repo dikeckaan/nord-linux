@@ -3,7 +3,7 @@
 # kernel/out/nord-boot.img
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
-CMDLINE=${CMDLINE:-"watchdog.handle_boot_enabled=0 softlockup_panic=1 hardlockup_panic=1 console=tty0 fbcon=font:TER16x32 loglevel=4 printk.devkmsg=on no_console_suspend ath10k_core.coredump_mask=0 fw_devlink.sync_state=timeout rdinit=/init panic=5"}
+CMDLINE=${CMDLINE:-"watchdog.handle_boot_enabled=0 softlockup_panic=1 hardlockup_panic=1 console=tty0 fbcon=font:TER16x32 loglevel=4 printk.devkmsg=on no_console_suspend ath10k_core.coredump_mask=0 fw_devlink.sync_state=timeout deferred_probe_timeout=120 cma=256M rdinit=/init panic=5"}
 if [ -z "${PUBKEY:-}" ]; then
 	for k in ~/.ssh/id_ed25519.pub ~/.ssh/id_rsa.pub; do [ -f "$k" ] && { PUBKEY=$(cat "$k"); break; }; done
 fi

@@ -1,0 +1,4 @@
+# libcamera's software ISP allocates its frame buffers from the DMA heaps (CMA first). They are
+# root-only by default, so in the user session (PipeWire, GNOME Snapshot) the ISP was disabled
+# ("Could not open any dma-buf provider") and apps only saw raw Bayer frames.
+SUBSYSTEM=="dma_heap", GROUP="video", MODE="0660", TAG+="uaccess"

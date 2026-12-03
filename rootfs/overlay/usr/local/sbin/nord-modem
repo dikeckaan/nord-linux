@@ -30,6 +30,9 @@ A=$(rproc adsp); M=$(rproc modem)
 # ourselves. Never stop a modem that is still coming up: stopping one about a second after it booted,
 # while IPA was setting up its side, hung the SoC (ramoops of the reboot 33 s into a boot,
 # 2026-12-02). A restarted modem gets 25 s.
+# Stopping a stalled modem once the interconnect providers have forced sync_state hangs the SoC
+# too (2026-12-03, stop at 25.8 s); the kernel command line delays that to ~135 s
+# (deferred_probe_timeout=120), which covers the first four tries here.
 # The ADSP (sensors) goes first: it does not need the modem, and the graphical session waits for
 # the sensors (iio-sensor-proxy) so that Phosh sees the accelerometer when it starts.
 [ -n "$A" ] && [ "$(cat $A/state)" != running ] && echo start > $A/state

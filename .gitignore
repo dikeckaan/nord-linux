@@ -7,3 +7,9 @@ rootfs/overlay/usr/lib/firmware/
 kernel/out-ds/
 logs/
 rootfs/overlay/usr/share/qcom/
+tools/campower/*.ko
+tools/campower/*.o
+tools/campower/*.mod*
+tools/campower/.*.cmd
+tools/campower/modules.order
+tools/campower/Module.symvers
