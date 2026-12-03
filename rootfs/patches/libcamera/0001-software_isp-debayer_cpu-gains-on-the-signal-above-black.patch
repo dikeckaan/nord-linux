@@ -1,0 +1,56 @@
+--- a/src/libcamera/software_isp/debayer_cpu.cpp	2026-12-03 11:52:29.407949301 +0000
++++ b/src/libcamera/software_isp/debayer_cpu.cpp	2026-12-03 11:52:29.408373259 +0000
+@@ -794,6 +794,13 @@
+ 	};
+ 	const unsigned int gammaTableSize = gammaTable_.size();
+ 	const double div = static_cast<double>(kRGBLookupSize) / gammaTableSize;
++	/*
++	 * The gamma table takes the black level off once, unscaled. Apply the
++	 * gains and the colour matrix to the signal above black and put the
++	 * black level back once, or it comes out multiplied by the red and
++	 * blue gains and casts the picture (magenta in dim scenes).
++	 */
++	const float black = params.blackLevel[1] * kRGBLookupSize;
+ 	if (ccmEnabled_) {
+ 		if (gammaUpdateNeeded ||
+ 		    matrixChanged(params.combinedMatrix, params_.combinedMatrix)) {
+@@ -804,15 +811,17 @@
+ 			const unsigned int greenIndex = 1;
+ 			const unsigned int blueIndex = swapRedBlueGains_ ? 0 : 2;
+ 			for (unsigned int i = 0; i < kRGBLookupSize; i++) {
+-				red[i].r = std::round(i * params.combinedMatrix[redIndex][0]);
+-				red[i].g = std::round(i * params.combinedMatrix[greenIndex][0]);
+-				red[i].b = std::round(i * params.combinedMatrix[blueIndex][0]);
+-				green[i].r = std::round(i * params.combinedMatrix[redIndex][1]);
+-				green[i].g = std::round(i * params.combinedMatrix[greenIndex][1]);
+-				green[i].b = std::round(i * params.combinedMatrix[blueIndex][1]);
+-				blue[i].r = std::round(i * params.combinedMatrix[redIndex][2]);
+-				blue[i].g = std::round(i * params.combinedMatrix[greenIndex][2]);
+-				blue[i].b = std::round(i * params.combinedMatrix[blueIndex][2]);
++				const float v = i - black;
++				red[i].r = std::round(v * params.combinedMatrix[redIndex][0]);
++				red[i].g = std::round(v * params.combinedMatrix[greenIndex][0]);
++				red[i].b = std::round(v * params.combinedMatrix[blueIndex][0]);
++				/* the black level goes back once, with the green column */
++				green[i].r = std::round(v * params.combinedMatrix[redIndex][1] + black);
++				green[i].g = std::round(v * params.combinedMatrix[greenIndex][1] + black);
++				green[i].b = std::round(v * params.combinedMatrix[blueIndex][1] + black);
++				blue[i].r = std::round(v * params.combinedMatrix[redIndex][2]);
++				blue[i].g = std::round(v * params.combinedMatrix[greenIndex][2]);
++				blue[i].b = std::round(v * params.combinedMatrix[blueIndex][2]);
+ 				gammaLut_[i] = gammaTable_[i / div];
+ 			}
+ 		}
+@@ -823,8 +832,10 @@
+ 			auto &green = green_;
+ 			auto &blue = swapRedBlueGains_ ? red_ : blue_;
+ 			for (unsigned int i = 0; i < kRGBLookupSize; i++) {
+-				/* Apply gamma after gain! */
+-				const RGB<float> lutGains = (gains * i / div).min(gammaTableSize - 1);
++				/* Apply gamma after gain, the gain on the signal above black */
++				const float v = std::max(static_cast<float>(i) - black, 0.0f);
++				const RGB<float> lutGains =
++					((gains * v + RGB<float>(black)) / div).min(gammaTableSize - 1);
+ 				red[i] = gammaTable_[static_cast<unsigned int>(lutGains.r())];
+ 				green[i] = gammaTable_[static_cast<unsigned int>(lutGains.g())];
+ 				blue[i] = gammaTable_[static_cast<unsigned int>(lutGains.b())];

@@ -9,9 +9,8 @@
 #     1.983  -1.021   0.038
 #    -0.293   1.574  -0.280
 #    -0.053  -0.690   1.743
-# It is not enabled: libcamera 0.7's CPU software ISP turns the white patch magenta on this
-# camera even with an identity matrix (R 144 G 120 B 128 for white, AWB gains R 2.43 B 1.47,
-# i.e. right), so the cast comes after white balance; the matrix on top made it worse.
+# (libcamera needs rootfs/patches/libcamera for it: its CPU ISP scaled the black level by the
+# white balance gains and cast the picture magenta.)
 %YAML 1.1
 ---
 version: 1
@@ -19,6 +18,12 @@ algorithms:
   - BlackLevel:
       blackLevel: 4096
   - Awb:
+  - Ccm:
+      ccms:
+        - ct: 6500
+          ccm: [  1.983, -1.021,  0.038,
+                 -0.293,  1.574, -0.280,
+                 -0.053, -0.690,  1.743 ]
   - Adjust:
   - Agc:
 ...

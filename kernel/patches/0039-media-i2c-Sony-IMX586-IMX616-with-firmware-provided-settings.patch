@@ -1,6 +1,6 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: build <build@nord>
-Date: Thu, 3 Dec 2026 11:42:48 +0000
+Date: Thu, 3 Dec 2026 12:26:47 +0000
 Subject: [PATCH] media: i2c: Sony IMX586/IMX616 with firmware-provided
  settings
 
@@ -16,8 +16,8 @@ probe is deferred until it is made.
 ---
  drivers/media/i2c/Kconfig          |  12 +
  drivers/media/i2c/Makefile         |   1 +
- drivers/media/i2c/sony-fw-sensor.c | 730 +++++++++++++++++++++++++++++
- 3 files changed, 743 insertions(+)
+ drivers/media/i2c/sony-fw-sensor.c | 737 +++++++++++++++++++++++++++++
+ 3 files changed, 750 insertions(+)
  create mode 100644 drivers/media/i2c/sony-fw-sensor.c
 
 diff --git a/drivers/media/i2c/Kconfig b/drivers/media/i2c/Kconfig
@@ -57,10 +57,10 @@ index d04bd5724..42eb49322 100644
  obj-$(CONFIG_VIDEO_SAA7127) += saa7127.o
 diff --git a/drivers/media/i2c/sony-fw-sensor.c b/drivers/media/i2c/sony-fw-sensor.c
 new file mode 100644
-index 000000000..615eb2c67
+index 000000000..34c71a804
 --- /dev/null
 +++ b/drivers/media/i2c/sony-fw-sensor.c
-@@ -0,0 +1,730 @@
+@@ -0,0 +1,737 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Sony IMX586 / IMX616 image sensors (quad Bayer, SMIA-style registers), as
@@ -112,15 +112,15 @@ index 000000000..615eb2c67
 +#define SFS_DGAIN_MIN			0x100
 +#define SFS_DGAIN_MAX			0xfff
 +#define SFS_FLL_MAX			0xffff
-+#define SFS_MBUS_CODE			MEDIA_BUS_FMT_SRGGB10_1X10
 +#define SFS_MAX_MODES			8
 +
 +#define SFS_FW_MAGIC			"NSRF"
 +#define SFS_FW_VERSION			1
 +
 +struct sfs_model {
-+	const char *name;
++	const char *name, *devname;
 +	u16 model_id;
++	u32 mbus_code;		/* Bayer order of the binned modes */
 +	u32 native_width, native_height;
 +};
 +
@@ -450,9 +450,10 @@ index 000000000..615eb2c67
 +	return ret;
 +}
 +
-+static void sfs_fill_format(const struct sfs_mode *mode, struct v4l2_mbus_framefmt *fmt)
++static void sfs_fill_format(const struct sfs *sfs, const struct sfs_mode *mode,
++			    struct v4l2_mbus_framefmt *fmt)
 +{
-+	fmt->code = SFS_MBUS_CODE;
++	fmt->code = sfs->model->mbus_code;
 +	fmt->width = mode->width;
 +	fmt->height = mode->height;
 +	fmt->field = V4L2_FIELD_NONE;
@@ -468,7 +469,7 @@ index 000000000..615eb2c67
 +	struct sfs *sfs = to_sfs(sd);
 +	const struct sfs_mode *mode = sfs_find_mode(sfs, fmt->format.width, fmt->format.height);
 +
-+	sfs_fill_format(mode, &fmt->format);
++	sfs_fill_format(sfs, mode, &fmt->format);
 +	*v4l2_subdev_state_get_format(state, 0) = fmt->format;
 +	/* the modes read the whole array (binned) */
 +	*v4l2_subdev_state_get_crop(state, 0) = (struct v4l2_rect){
@@ -487,7 +488,7 @@ index 000000000..615eb2c67
 +{
 +	if (code->index)
 +		return -EINVAL;
-+	code->code = SFS_MBUS_CODE;
++	code->code = to_sfs(sd)->model->mbus_code;
 +	return 0;
 +}
 +
@@ -496,7 +497,7 @@ index 000000000..615eb2c67
 +{
 +	struct sfs *sfs = to_sfs(sd);
 +
-+	if (fse->code != SFS_MBUS_CODE || fse->index >= sfs->num_modes)
++	if (fse->code != sfs->model->mbus_code || fse->index >= sfs->num_modes)
 +		return -EINVAL;
 +
 +	fse->min_width = fse->max_width = sfs->modes[fse->index].width;
@@ -646,6 +647,8 @@ index 000000000..615eb2c67
 +	sfs->model = device_get_match_data(dev);
 +	v4l2_i2c_subdev_init(&sfs->sd, client, &sfs_subdev_ops);
 +	sfs->sd.internal_ops = &sfs_internal_ops;
++	/* the model name, as other sensor drivers: libcamera keys its tuning on it */
++	v4l2_i2c_subdev_set_name(&sfs->sd, client, sfs->model->devname, NULL);
 +
 +	ret = sfs_load_firmware(sfs);
 +	if (ret)
@@ -764,11 +767,15 @@ index 000000000..615eb2c67
 +static DEFINE_RUNTIME_DEV_PM_OPS(sfs_pm_ops, sfs_power_off, sfs_power_on, NULL);
 +
 +static const struct sfs_model sfs_imx586 = {
-+	.name = "IMX586", .model_id = 0x0586, .native_width = 8000, .native_height = 6000,
++	.name = "IMX586", .devname = "imx586", .model_id = 0x0586,
++	.mbus_code = MEDIA_BUS_FMT_SGRBG10_1X10,	/* measured: G R / B G */
++	.native_width = 8000, .native_height = 6000,
 +};
 +
 +static const struct sfs_model sfs_imx616 = {
-+	.name = "IMX616", .model_id = 0x0616, .native_width = 6560, .native_height = 4928,
++	.name = "IMX616", .devname = "imx616", .model_id = 0x0616,
++	.mbus_code = MEDIA_BUS_FMT_SRGGB10_1X10,	/* colour bars come out right */
++	.native_width = 6560, .native_height = 4928,
 +};
 +
 +static const struct of_device_id sfs_of_match[] = {

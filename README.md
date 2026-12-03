@@ -38,7 +38,7 @@ Mainline Linux (7.3) and Ubuntu 26.04 with the Phosh mobile shell on the **OnePl
 | Area | Status |
 |---|---|
 | Earpiece (WCD9380 EAR over SoundWire) | works (PipeWire route "Earpiece", and calls); the EAR PA scale runs from +6 dB (0) down to -18 dB (16) |
-| Cameras | all three work through libcamera's simple pipeline and software ISP, and PipeWire offers them (GNOME Snapshot): rear ultrawide (Hynix HI846, mainline driver, patches 0034-0036), main (Sony IMX586 over C-PHY: camss C-PHY on SM7250, patches 0037/0041, DT 0040) and front (Sony IMX616, DT 0038). The Sony driver (`sony-fw-sensor`, 0039) carries no register settings: `nord-camera-fw` builds them on the phone from its own vendor partition (`/usr/lib/firmware/qcom/sm7250/oneplus/avicii/imx*.bin`, see below). Binned modes only (IMX586 4000x3000 @30, 2000x1500 @60; IMX616 3280x2464 @30, 1640x1232 @60), no autofocus; colours are off (magenta cast from libcamera's CPU ISP, see `hi846.yaml`); the macro and depth sensors are not described yet |
+| Cameras | all three work through libcamera's simple pipeline and software ISP, and PipeWire offers them (GNOME Snapshot): rear ultrawide (Hynix HI846, mainline driver, patches 0034-0036), main (Sony IMX586 over C-PHY: camss C-PHY on SM7250, patches 0037/0041, DT 0040) and front (Sony IMX616, DT 0038). The Sony driver (`sony-fw-sensor`, 0039) carries no register settings: `nord-camera-fw` builds them on the phone from its own vendor partition (`/usr/lib/firmware/qcom/sm7250/oneplus/avicii/imx*.bin`, see below). Binned modes only (IMX586 4000x3000 @30, 2000x1500 @60; IMX616 3280x2464 @30, 1640x1232 @60), no autofocus. The two rear cameras are colour calibrated (`hi846.yaml`, `imx586.yaml`: measured against a display, white and grey come out neutral) with libcamera rebuilt by `tools/build-libcamera.sh` (its CPU ISP scaled the black level by the white balance gains: magenta cast); the front camera is not calibrated yet; the macro and depth sensors are not described yet |
 | Fingerprint (Goodix, behind TrustZone) | not possible on mainline: the sensor is only reachable from a QSEE trusted app |
 | Suspend (s2idle) | disabled: a GPU job submitted while tasks freeze hangs the GPU |
 | Modem first boot after power-on | stalls now and then; `nord-modem` restarts it (adds 25 s per try). Stopping a stalled modem after the interconnects forced `sync_state` hangs the SoC, so that is delayed to ~316 s (`deferred_probe_timeout=300`) and `nord-modem` makes no stop after 290 s (in 6 test boots: 3 stalled, up to 4 tries) |
@@ -118,7 +118,7 @@ kernel/build.sh && kernel/mkboot.sh
    `nordroot` partition with `tools/gpt-userdata` (only userdata's end moves; both GPT copies
    are rewritten).
 3. Create an Ubuntu 26.04 arm64 root on `nordroot` (`device/` has the chroot scripts we used),
-   install Phosh, GDM, ModemManager (rebuilt with `tools/build-modemmanager.sh`), 81voltd (rebuilt with `tools/build-81voltd.sh`), NetworkManager, hexagonrpcd and the packages from
+   install Phosh, GDM, ModemManager (rebuilt with `tools/build-modemmanager.sh`), 81voltd (rebuilt with `tools/build-81voltd.sh`), libcamera (rebuilt with `tools/build-libcamera.sh`), NetworkManager, hexagonrpcd and the packages from
    `tools/build-sensors.sh`, and copy `rootfs/overlay/` over it.
 4. From fastboot: `fastboot erase dtbo_a && fastboot flash boot_a kernel/out/nord-boot.img && fastboot set_active a && fastboot reboot`.
 5. Later updates from the running system: `kernel/flash-live.sh`, modules with

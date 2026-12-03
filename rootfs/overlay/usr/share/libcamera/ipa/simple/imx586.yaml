@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: CC0-1.0
+# OnePlus Nord main camera (Sony IMX586) for libcamera's software ISP.
+# Measured 2026-12-03 against a MacBook Air M4 display (IPS LCD, sRGB patches shown only over the
+# lens, display black subtracted; tools/camera/imx586-calibration-2026-12-03.txt): black level
+# 64/1023, white balance gains R 1.893 B 1.730 for the display white, matrix by least squares on
+# the white-balanced patches, rows normalised to keep white; every patch within 0.02.
+%YAML 1.1
+---
+version: 1
+algorithms:
+  - BlackLevel:
+      blackLevel: 4096
+  - Awb:
+  - Ccm:
+      ccms:
+        - ct: 6500
+          ccm: [  1.824, -0.835,  0.012,
+                 -0.258,  1.470, -0.213,
+                 -0.030, -0.551,  1.581 ]
+  - Adjust:
+  - Agc:
+...
