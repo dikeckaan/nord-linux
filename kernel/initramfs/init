@@ -63,7 +63,27 @@ if ! grep -qw nord.rescue /proc/cmdline; then
 		log "e2fsck -p $rootdev: exit $rc"
 		[ $rc -ge 4 ] && log "e2fsck needs a manual run: $(tail -2 /tmp/e2fsck.log | tr '\n' ' ')"
 	fi
-	if [ -n "$rootdev" ] && mount -t ext4 -o noatime "$rootdev" /newroot && [ -x /newroot/lib/systemd/systemd ]; then
+	# Boot another system once: /var/lib/nord/boot-once on nordroot names an ext4 image there
+	# (e.g. images/ubuntu-touch.img). The file is removed before the image is mounted, so any
+	# reboot, a hang reset included, comes back to the system on nordroot.
+	if [ -n "$rootdev" ] && mount -t ext4 -o noatime "$rootdev" /newroot && [ -s /newroot/var/lib/nord/boot-once ]; then
+		img=/newroot/$(head -n1 /newroot/var/lib/nord/boot-once | tr -d '\r')
+		rm -f /newroot/var/lib/nord/boot-once; sync
+		mkdir -p /altroot
+		if [ -f "$img" ] && mount -t ext4 -o loop,noatime "$img" /altroot && [ -x /altroot/lib/systemd/systemd ]; then
+			log "booting $img once"
+			killall watchdog 2>/dev/null
+			umount /sys/kernel/debug /sys/fs/pstore 2>/dev/null
+			# the host filesystem stays reachable in the other system at /nordroot
+			mkdir -p /altroot/nordroot && mount -o move /newroot /altroot/nordroot
+			for m in dev proc sys run; do mount -o move /$m /altroot/$m; done
+			exec switch_root /altroot /lib/systemd/systemd
+		fi
+		log "boot-once image $img not usable, booting nordroot"
+		umount /altroot 2>/dev/null
+	fi
+	mountpoint -q /newroot || mount -t ext4 -o noatime "$rootdev" /newroot 2>/dev/null
+	if [ -n "$rootdev" ] && mountpoint -q /newroot && [ -x /newroot/lib/systemd/systemd ]; then
 		log "switching to the system on $rootdev"
 		killall watchdog 2>/dev/null   # systemd feeds it from here (RuntimeWatchdogSec)
 		umount /sys/kernel/debug /sys/fs/pstore 2>/dev/null
