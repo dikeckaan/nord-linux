@@ -1,0 +1,50 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Thu, 3 Dec 2026 17:28:18 +0000
+Subject: [PATCH 44/44] media: i2c: gc5035: orientation and rotation controls
+
+Report the firmware's orientation and rotation through
+V4L2_CID_CAMERA_ORIENTATION and V4L2_CID_CAMERA_SENSOR_ROTATION so that
+libcamera and the applications on top of it know which way the camera
+faces and how it is mounted.
+---
+ drivers/media/i2c/gc5035.c | 9 ++++++++-
+ 1 file changed, 8 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/media/i2c/gc5035.c b/drivers/media/i2c/gc5035.c
+index 446759069..2947455e9 100644
+--- a/drivers/media/i2c/gc5035.c
++++ b/drivers/media/i2c/gc5035.c
+@@ -1665,6 +1665,7 @@ static const struct v4l2_ctrl_ops gc5035_ctrl_ops = {
+ static int gc5035_initialize_controls(struct gc5035 *gc5035)
+ {
+ 	const struct gc5035_mode *mode;
++	struct v4l2_fwnode_device_properties props;
+ 	struct v4l2_ctrl_handler *handler;
+ 	struct v4l2_ctrl *ctrl;
+ 	u64 exposure_max, pixel_rate;
+@@ -1673,7 +1674,7 @@ static int gc5035_initialize_controls(struct gc5035 *gc5035)
+ 
+ 	handler = &gc5035->ctrl_handler;
+ 	mode = gc5035->cur_mode;
+-	ret = v4l2_ctrl_handler_init(handler, 8);
++	ret = v4l2_ctrl_handler_init(handler, 10);
+ 	if (ret)
+ 		return ret;
+ 
+@@ -1720,6 +1721,12 @@ static int gc5035_initialize_controls(struct gc5035 *gc5035)
+ 				     ARRAY_SIZE(gc5035_test_pattern_menu) - 1,
+ 				     0, 0, gc5035_test_pattern_menu);
+ 
++	ret = v4l2_fwnode_device_parse(&gc5035->client->dev, &props);
++	if (ret)
++		goto err_free_handler;
++
++	v4l2_ctrl_new_fwnode_properties(handler, &gc5035_ctrl_ops, &props);
++
+ 	if (handler->error) {
+ 		ret = handler->error;
+ 		dev_err(&gc5035->client->dev,
+-- 
+2.53.0
+

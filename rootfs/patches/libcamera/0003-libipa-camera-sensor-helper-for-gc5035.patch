@@ -1,0 +1,25 @@
+--- a/src/ipa/libipa/camera_sensor_helper.cpp
++++ b/src/ipa/libipa/camera_sensor_helper.cpp
+@@ -642,6 +642,22 @@
+ };
+ REGISTER_CAMERA_SENSOR_HELPER("imx477", CameraSensorHelperImx477)
+ 
++/*
++ * GalaxyCore GC5035 (OnePlus Nord macro): the driver writes the analogue gain
++ * index 0-31 straight to the sensor, whose steps grow geometrically from 1x to
++ * about 16x.
++ */
++class CameraSensorHelperGc5035 : public CameraSensorHelper
++{
++public:
++	CameraSensorHelperGc5035()
++	{
++		/* 16x over 31 steps: gain = 2^(4 / 31 * code) */
++		gain_ = AnalogueGainExp{ 1.0, 0.12903 };
++	}
++};
++REGISTER_CAMERA_SENSOR_HELPER("gc5035", CameraSensorHelperGc5035)
++
+ /* Sony IMX586 and IMX616 (OnePlus Nord): SMIA-style gain, 1024 / (1024 - code) */
+ class CameraSensorHelperImx586 : public CameraSensorHelper
+ {

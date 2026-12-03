@@ -1,0 +1,66 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Thu, 3 Dec 2026 17:38:30 +0000
+Subject: [PATCH] media: i2c: gc5035: report the pixel array through
+ get_selection
+
+libcamera reads the crop bounds and native size to know the sensor's
+pixel array and complained that the sensor did not report them. Report
+the 2592x1944 array as the bounds and the native size. The crop is the
+whole array for 2592x1944 and for 1296x972 (2x2 binned); 1280x720 is
+taken as the centre of the binned array.
+---
+ drivers/media/i2c/gc5035.c | 36 ++++++++++++++++++++++++++++++++++++
+ 1 file changed, 36 insertions(+)
+
+diff --git a/drivers/media/i2c/gc5035.c b/drivers/media/i2c/gc5035.c
+index 2947455e9..0394c4437 100644
+--- a/drivers/media/i2c/gc5035.c
++++ b/drivers/media/i2c/gc5035.c
+@@ -1503,7 +1503,43 @@ static const struct v4l2_subdev_video_ops gc5035_video_ops = {
+ 	.s_stream = gc5035_s_stream,
+ };
+ 
++static int gc5035_get_selection(struct v4l2_subdev *sd,
++				struct v4l2_subdev_state *sd_state,
++				struct v4l2_subdev_selection *sel)
++{
++	struct gc5035 *gc5035 = to_gc5035(sd);
++
++	switch (sel->target) {
++	case V4L2_SEL_TGT_CROP:
++	case V4L2_SEL_TGT_CROP_DEFAULT:
++		/*
++		 * 2592x1944 reads the whole array and 1296x972 bins it 2x2;
++		 * 1280x720 is taken as the centre of the 2x2 binned array.
++		 */
++		if (gc5035->cur_mode->width == 1280) {
++			sel->r.width = 2560;
++			sel->r.height = 1440;
++		} else {
++			sel->r.width = 2592;
++			sel->r.height = 1944;
++		}
++		sel->r.left = (2592 - sel->r.width) / 2;
++		sel->r.top = (1944 - sel->r.height) / 2;
++		return 0;
++	case V4L2_SEL_TGT_CROP_BOUNDS:
++	case V4L2_SEL_TGT_NATIVE_SIZE:
++		sel->r.left = 0;
++		sel->r.top = 0;
++		sel->r.width = 2592;
++		sel->r.height = 1944;
++		return 0;
++	}
++
++	return -EINVAL;
++}
++
+ static const struct v4l2_subdev_pad_ops gc5035_pad_ops = {
++	.get_selection = gc5035_get_selection,
+ 	.enum_mbus_code = gc5035_enum_mbus_code,
+ 	.enum_frame_size = gc5035_enum_frame_sizes,
+ 	.get_fmt = gc5035_get_fmt,
+-- 
+2.53.0
+

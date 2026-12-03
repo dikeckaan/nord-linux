@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: CC0-1.0
+# OnePlus Nord macro camera (GalaxyCore GC5035) for libcamera's software ISP.
+# Not colour calibrated yet: black level 64/1023 (the sensor's default target), grey-world white
+# balance and no colour matrix.
+%YAML 1.1
+---
+version: 1
+algorithms:
+  - BlackLevel:
+      blackLevel: 4096
+  - Awb:
+  - Adjust:
+  - Agc:
+...

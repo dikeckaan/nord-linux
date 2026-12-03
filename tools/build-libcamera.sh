@@ -15,8 +15,8 @@ cd /tmp && apt-get -q source libcamera && cd libcamera-0.7.0
 apt-get -q build-dep -y .
 for p in /p/*.patch; do patch -p1 < "$p"; done
 v=$(dpkg-parsechangelog -S Version)
-DEBEMAIL=build@nord DEBFULLNAME=nord-linux dch -v "${v}nord1" "software ISP: gains on the signal above the black level; sensor helpers for imx586, imx616, hi846."
+DEBEMAIL=build@nord DEBFULLNAME=nord-linux dch -v "${v}nord3" "software ISP: gains on the signal above the black level; sensor helpers for imx586, imx616, hi846, gc5035."
 DEB_BUILD_OPTIONS="nocheck nodoc parallel=$(nproc)" dpkg-buildpackage -us -uc -b
-cp ../*nord1*_arm64.deb /out/
+cp ../*nord3*_arm64.deb /out/
 ls /out
 IN
