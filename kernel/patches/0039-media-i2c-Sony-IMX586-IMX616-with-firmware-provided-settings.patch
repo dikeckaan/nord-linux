@@ -1,6 +1,6 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: build <build@nord>
-Date: Thu, 3 Dec 2026 12:58:07 +0000
+Date: Thu, 3 Dec 2026 13:09:31 +0000
 Subject: [PATCH] media: i2c: Sony IMX586/IMX616 with firmware-provided
  settings
 
@@ -16,8 +16,8 @@ probe is deferred until it is made.
 ---
  drivers/media/i2c/Kconfig          |  12 +
  drivers/media/i2c/Makefile         |   1 +
- drivers/media/i2c/sony-fw-sensor.c | 784 +++++++++++++++++++++++++++++
- 3 files changed, 797 insertions(+)
+ drivers/media/i2c/sony-fw-sensor.c | 794 +++++++++++++++++++++++++++++
+ 3 files changed, 807 insertions(+)
  create mode 100644 drivers/media/i2c/sony-fw-sensor.c
 
 diff --git a/drivers/media/i2c/Kconfig b/drivers/media/i2c/Kconfig
@@ -57,10 +57,10 @@ index d04bd5724..42eb49322 100644
  obj-$(CONFIG_VIDEO_SAA7127) += saa7127.o
 diff --git a/drivers/media/i2c/sony-fw-sensor.c b/drivers/media/i2c/sony-fw-sensor.c
 new file mode 100644
-index 000000000..9136660f6
+index 000000000..7a7551589
 --- /dev/null
 +++ b/drivers/media/i2c/sony-fw-sensor.c
-@@ -0,0 +1,784 @@
+@@ -0,0 +1,794 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Sony IMX586 / IMX616 image sensors (quad Bayer, SMIA-style registers), as
@@ -104,6 +104,7 @@ index 000000000..9136660f6
 +
 +#define SFS_REG_MODEL_ID		CCI_REG16(0x0016)
 +#define SFS_REG_MODE_SELECT		CCI_REG8(0x0100)
++#define SFS_REG_HOLD			CCI_REG8(0x0104)
 +#define SFS_REG_EXPOSURE		CCI_REG16(0x0202)
 +#define SFS_REG_ANALOG_GAIN		CCI_REG16(0x0204)
 +#define SFS_REG_DIGITAL_GAIN		CCI_REG16(0x020e)
@@ -304,18 +305,25 @@ index 000000000..9136660f6
 +
 +/* --- controls ----------------------------------------------------------- */
 +
++/*
++ * The frame length follows the vertical blanking, and grows when the
++ * exposure needs more: an exposure longer than the frame lowers the frame
++ * rate instead of being clipped, so auto exposure still has room in the
++ * dark (libcamera's simple pipeline does not drive VBLANK itself).
++ */
++static u32 sfs_frame_length(struct sfs *sfs)
++{
++	u32 fll = sfs->mode->height + sfs->vblank->val;
++
++	return min_t(u32, SFS_FLL_MAX,
++		     max_t(u32, fll, sfs->exposure->val + SFS_EXPOSURE_MARGIN));
++}
++
 +static int sfs_set_ctrl(struct v4l2_ctrl *ctrl)
 +{
 +	struct sfs *sfs = container_of(ctrl->handler, struct sfs, ctrls);
 +	struct device *dev = sfs->sd.dev;
 +	int ret = 0;
-+
-+	if (ctrl->id == V4L2_CID_VBLANK) {
-+		int max = sfs->mode->height + ctrl->val - SFS_EXPOSURE_MARGIN;
-+
-+		__v4l2_ctrl_modify_range(sfs->exposure, SFS_EXPOSURE_MIN, max, 1,
-+					 min_t(int, sfs->exposure->val, max));
-+	}
 +
 +	/* registers are only written while the sensor is powered */
 +	if (pm_runtime_get_if_in_use(dev) <= 0)
@@ -323,16 +331,17 @@ index 000000000..9136660f6
 +
 +	switch (ctrl->id) {
 +	case V4L2_CID_EXPOSURE:
-+		cci_write(sfs->regmap, SFS_REG_EXPOSURE, ctrl->val, &ret);
++	case V4L2_CID_VBLANK:
++		cci_write(sfs->regmap, SFS_REG_HOLD, 1, &ret);
++		cci_write(sfs->regmap, SFS_REG_FLL, sfs_frame_length(sfs), &ret);
++		cci_write(sfs->regmap, SFS_REG_EXPOSURE, sfs->exposure->val, &ret);
++		cci_write(sfs->regmap, SFS_REG_HOLD, 0, &ret);
 +		break;
 +	case V4L2_CID_ANALOGUE_GAIN:
 +		cci_write(sfs->regmap, SFS_REG_ANALOG_GAIN, ctrl->val, &ret);
 +		break;
 +	case V4L2_CID_DIGITAL_GAIN:
 +		cci_write(sfs->regmap, SFS_REG_DIGITAL_GAIN, ctrl->val, &ret);
-+		break;
-+	case V4L2_CID_VBLANK:
-+		cci_write(sfs->regmap, SFS_REG_FLL, sfs->mode->height + ctrl->val, &ret);
 +		break;
 +	case V4L2_CID_TEST_PATTERN:
 +		cci_write(sfs->regmap, SFS_REG_TEST_PATTERN, ctrl->val, &ret);
@@ -367,7 +376,8 @@ index 000000000..9136660f6
 +	struct v4l2_ctrl_handler *h = &sfs->ctrls;
 +	struct v4l2_fwnode_device_properties props;
 +	const struct sfs_mode *mode = sfs->mode;
-+	u32 exp_max = mode->fll - SFS_EXPOSURE_MARGIN;
++	u32 exp_max = SFS_FLL_MAX - SFS_EXPOSURE_MARGIN;
++	u32 exp_def = mode->fll - SFS_EXPOSURE_MARGIN;
 +	int ret;
 +
 +	v4l2_ctrl_handler_init(h, 12);
@@ -383,7 +393,7 @@ index 000000000..9136660f6
 +					mode->fll - mode->height, SFS_FLL_MAX - mode->height,
 +					1, mode->fll - mode->height);
 +	sfs->exposure = v4l2_ctrl_new_std(h, &sfs_ctrl_ops, V4L2_CID_EXPOSURE,
-+					  SFS_EXPOSURE_MIN, exp_max, 1, exp_max / 2);
++					  SFS_EXPOSURE_MIN, exp_max, 1, exp_def / 2);
 +	v4l2_ctrl_new_std(h, &sfs_ctrl_ops, V4L2_CID_ANALOGUE_GAIN, 0, SFS_AGAIN_MAX, 1, 0);
 +	v4l2_ctrl_new_std(h, &sfs_ctrl_ops, V4L2_CID_DIGITAL_GAIN,
 +			  SFS_DGAIN_MIN, SFS_DGAIN_MAX, 1, SFS_DGAIN_MIN);
