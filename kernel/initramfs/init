@@ -29,6 +29,8 @@ echo nord-linux > $G/strings/0x409/serialnumber
 echo OnePlus > $G/strings/0x409/manufacturer
 echo "Nord Linux" > $G/strings/0x409/product
 echo "ncm+acm" > $G/configs/c.1/strings/0x409/configuration
+# bMaxPower: ask the host for 500 mA (configfs defaults to 2 mA)
+echo 500 > $G/configs/c.1/MaxPower
 mkdir -p $G/functions/ncm.usb0
 echo 02:6e:6f:72:64:01 > $G/functions/ncm.usb0/host_addr
 echo 02:6e:6f:72:64:02 > $G/functions/ncm.usb0/dev_addr
