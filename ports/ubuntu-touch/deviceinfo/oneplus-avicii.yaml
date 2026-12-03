@@ -1,0 +1,18 @@
+# Ubuntu Touch deviceinfo for the OnePlus Nord (avicii) on a mainline kernel. libdeviceinfo picks
+# the file whose Names holds the device tree model. 6.44" 1080x2400 (409 ppi): grid unit 21 like
+# the Halium phones of that density.
+oneplus-avicii:
+  Names:
+    - OnePlus Nord
+  PrettyName: OnePlus Nord
+  DeviceType: phone
+  GridUnit: 21
+  WebkitDpr: 2.5
+  SupportedOrientations:
+    - Portrait
+    - Landscape
+    - InvertedLandscape
+  PrimaryOrientation: Portrait
+  PortraitOrientation: Portrait
+  LandscapeOrientation: Landscape
+  InvertedLandscapeOrientation: InvertedLandscape

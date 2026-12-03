@@ -64,6 +64,7 @@ done
 # the phone has no EFI or second disk: nothing to mount from the VM's fstab
 echo "# Ubuntu Touch on the OnePlus Nord: root is a loop image on nordroot (see the initramfs)" > /dst/etc/fstab
 echo nord-ut > /dst/etc/hostname
+cp /r/ports/ubuntu-touch/deviceinfo/oneplus-avicii.yaml /dst/etc/deviceinfo/devices/
 # Wi-Fi from the system on nordroot, SSH for root with the developer's key
 cat > /dst/usr/local/sbin/nord-ut-setup <<'S'
 #!/bin/sh

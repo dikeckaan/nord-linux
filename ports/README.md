@@ -75,6 +75,6 @@ Booted on the phone from the image:
 
 What the image needed on top of the PDK rootfs (all in `tools/ut-build.sh`): our modules, the
 Qualcomm modem daemons and ModemManager, Mir's `gbm-kms` platform, libhybris taken out of the EGL
-vendors (it is listed before Mesa), Wi-Fi from netplan, SSH. A device file for
-`/etc/deviceinfo/devices` (grid unit, orientation, "phone") is still to be written: without it the
-image calls itself a VM.
+vendors (it is listed before Mesa), Wi-Fi from netplan, SSH, and the device file
+`ports/ubuntu-touch/deviceinfo/oneplus-avicii.yaml` for `/etc/deviceinfo/devices` (`device-info`:
+OnePlus Nord, phone, grid unit 21, portrait).
