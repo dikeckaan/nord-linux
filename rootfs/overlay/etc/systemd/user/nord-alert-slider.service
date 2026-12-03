@@ -1,0 +1,12 @@
+[Unit]
+Description=Desktop event sounds follow the alert slider
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/local/bin/nord-alert-slider
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target

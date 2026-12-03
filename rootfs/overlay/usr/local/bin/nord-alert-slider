@@ -1,8 +1,11 @@
 #!/usr/bin/python3
-"""nord-alert-slider: follow the OnePlus alert slider with the feedbackd profile of this session.
+"""nord-alert-slider: turn the desktop's event sounds off unless the OnePlus alert slider is on ring.
 
 The slider is a gpio-keys device reporting ABS_SND_PROFILE: 0 top (silent), 1 middle (vibrate),
-2 bottom (ring). feedbackd profiles: silent (nothing), quiet (vibration only), full (sound + vibration).
+2 bottom (ring). feedbackd's own fbd-alert-slider sets the feedback profile from it (silent, quiet,
+full), but desktop event sounds (volume keys, screenshots, the bell) do not go through feedbackd:
+they follow org.gnome.desktop.sound event-sounds. Runs as a systemd user service
+(nord-alert-slider.service), since gnome-session no longer starts autostart entries like this one.
 """
 import array, fcntl, struct, subprocess, time
 
@@ -15,7 +18,8 @@ EVENT = struct.Struct("llHHi")
 def apply(pos):
     profile = PROFILES.get(pos)
     if profile:
-        subprocess.run(["gsettings", "set", "org.sigxcpu.feedbackd", "profile", profile], check=False)
+        subprocess.run(["gsettings", "set", "org.gnome.desktop.sound", "event-sounds",
+                        "true" if profile == "full" else "false"], check=False)
 
 
 def main():

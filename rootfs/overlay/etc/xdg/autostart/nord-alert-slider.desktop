@@ -1,7 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Alert slider
-Comment=Follow the OnePlus alert slider with the feedback profile
-Exec=/usr/local/bin/nord-alert-slider
-NoDisplay=true
-X-GNOME-Autostart-Phase=Applications
