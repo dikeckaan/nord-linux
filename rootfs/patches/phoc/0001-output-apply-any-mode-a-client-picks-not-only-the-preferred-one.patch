@@ -1,0 +1,20 @@
+From: nord-linux <build@nord>
+Subject: output: apply any mode a client picks, not only the preferred one
+
+phoc_output_config_head_to_output_config() took the head's mode only when it
+was the preferred one and otherwise read the custom mode, which is all zeros
+when the client picked a listed mode.  No mode of 0x0 exists, so the output
+kept its current mode: an output could be set back to its preferred mode but
+never to another one (a panel's 90 Hz mode, from Settings or wlr-randr).
+
+--- a/src/output.c
++++ b/src/output.c
+@@ -1949,7 +1949,7 @@
+   PhocOutputConfig *oc = phoc_output_config_new (phoc_output_get_identifier (self));
+ 
+   oc->enable = TRUE;
+-  if (head->state.mode && head->state.mode->preferred) {
++  if (head->state.mode) {
+     oc->mode.width = head->state.mode->width;
+     oc->mode.height = head->state.mode->height;
+     oc->mode.refresh_rate = head->state.mode->refresh / 1000.0;

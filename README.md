@@ -12,7 +12,7 @@ Mainline Linux (7.3) and Ubuntu 26.04 with the Phosh mobile shell on the **OnePl
 
 | Area | Status |
 |---|---|
-| Display (AMS644VK04, DSI command mode + DSC), 60 fps, brightness, power key on/off | works; a 90 Hz mode is offered too (Settings → Displays → Refresh Rate; the panel gets the downstream 90 Hz transition commands), not yet tried on the phone |
+| Display (AMS644VK04, DSI command mode + DSC), 60 and 90 Hz, brightness, power key on/off | works; 90 Hz by default (`phoc.ini`), switchable at run time in Settings → Displays or with `wlr-randr` (measured: 90 and 60 frames a second) with phoc rebuilt by `tools/build-phoc.sh` (it applied only the preferred mode a client picked) |
 | Touch (Goodix GT9886) | works |
 | GPU (Adreno 620, Mesa freedreno), Phosh/phoc with GPU rendering | works |
 | Wi-Fi (WCN3990, ath10k_snoc) | works; after an idle second the first frame waits for the next beacon (about 103 ms, both directions) and downloads reach a third of another client on the same AP. Android (qcacld, same firmware and AP) does not show it. Ruled out on Linux: power save, the firmware's idle_ps and QPower, U-APSD, background scans, CPU load |
@@ -118,7 +118,7 @@ kernel/build.sh && kernel/mkboot.sh
    `nordroot` partition with `tools/gpt-userdata` (only userdata's end moves; both GPT copies
    are rewritten).
 3. Create an Ubuntu 26.04 arm64 root on `nordroot` (`device/` has the chroot scripts we used),
-   install Phosh, GDM, ModemManager (rebuilt with `tools/build-modemmanager.sh`), 81voltd (rebuilt with `tools/build-81voltd.sh`), libcamera (rebuilt with `tools/build-libcamera.sh`), NetworkManager, hexagonrpcd and the packages from
+   install Phosh, GDM, ModemManager (rebuilt with `tools/build-modemmanager.sh`), 81voltd (rebuilt with `tools/build-81voltd.sh`), libcamera (rebuilt with `tools/build-libcamera.sh`), phoc (rebuilt with `tools/build-phoc.sh`), NetworkManager, hexagonrpcd and the packages from
    `tools/build-sensors.sh`, and copy `rootfs/overlay/` over it.
 4. From fastboot: `fastboot erase dtbo_a && fastboot flash boot_a kernel/out/nord-boot.img && fastboot set_active a && fastboot reboot`.
 5. Later updates from the running system: `kernel/flash-live.sh`, modules with
