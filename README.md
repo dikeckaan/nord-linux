@@ -25,10 +25,10 @@ Mainline Linux (7.3) and Ubuntu 26.04 with the Phosh mobile shell on the **OnePl
 | GPS (modem GNSS through ModemManager, geoclue) | works (fix in ~90 s by a window) |
 | Sensors: accelerometer, light, proximity, compass (Qualcomm Sensor Core via hexagonrpcd + libssc) | work; auto-rotate works |
 | NFC (NXP PN553, nxp-nci) | detects tags (kernel NFC; Ubuntu has no neard) |
-| Speaker (TFA9874) | works |
+| Speaker (TFA9874) | works; the amplifier stage only runs while a stream plays, so PipeWire's device probing no longer clicks (patch 0029) |
 | Microphones (digital mics, captured through the LPASS VA macro) | work; PipeWire "Internal Microphone" (gain not tuned yet) |
 | Vibration (AW8697), alert slider, volume keys | work |
-| Battery gauge and charging | works |
+| Battery gauge and charging | works; charging at 500 mA (the hardware JEITA soft limits are off, as in the vendor kernel, and charging stops outside 0-45 °C by the gauge, patch 0030); no fast charging |
 | Modem firmware crash recovery | the modem restarts by itself (~7 s), Wi-Fi reconnects (patch 0017, `nord-modem-guard`) |
 | Recovery: rescue system in `recovery_a` with SSH over USB | works |
 | Docker (cgroup v2, overlayfs) | works |
