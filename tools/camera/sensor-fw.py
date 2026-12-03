@@ -1,0 +1,1 @@
+../../rootfs/overlay/usr/local/lib/nord-camera/sensor-fw.py

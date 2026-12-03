@@ -1,0 +1,33 @@
+#!/bin/sh
+# nord-camera-fw: make the camera sensor settings from this phone's own vendor partition.
+# The Sony sensor driver (sony-fw-sensor) carries no register settings; it loads them from
+# /usr/lib/firmware/qcom/sm7250/oneplus/avicii/imx*.bin, built here from Android's CamX module
+# files (vendor partition, inside super, mounted read-only). Runs once; --force rebuilds.
+set -eu
+FW=/usr/lib/firmware/qcom/sm7250/oneplus/avicii
+LIB=/usr/local/lib/nord-camera
+want() { [ "${1:-}" = --force ] || [ ! -s $FW/imx616.bin ] || [ ! -s $FW/imx586.bin ]; }
+want "${1:-}" || exit 0
+
+SUPER=/dev/disk/by-partlabel/super
+ext=$(python3 $LIB/lp-extents.py $SUPER | awk '$1 == "vendor_a" || $1 == "vendor_b" { if (NF == 2) { print $2; exit } }')
+[ -n "$ext" ] || { echo "nord-camera-fw: no single-extent vendor partition in super"; exit 1; }
+sectors=${ext%@*}; start=${ext#*@}
+loop=$(losetup -r -f --show -o $((start * 512)) --sizelimit $((sectors * 512)) $SUPER)
+mnt=$(mktemp -d)
+trap 'umount $mnt 2>/dev/null; losetup -d $loop; rmdir $mnt' EXIT
+mount -o ro,noload $loop $mnt
+CAM=$mnt/lib64/camera
+mkdir -p $FW
+# EXCK 19.2 MHz (MCLK of both), pixel pipes, modes
+python3 $LIB/sensor-fw.py $CAM/com.qti.sensormodule.qtech_imx616.bin 19200000 1 \
+	3280x2464@30,1640x1232@60 $FW/imx616.bin
+python3 $LIB/sensor-fw.py $CAM/com.qti.sensormodule.semco_imx586.bin 19200000 2 \
+	4000x3000@30,2000x1500@60 $FW/imx586.bin
+# probe the sensors that were waiting for their settings
+for d in /sys/bus/i2c/devices/*; do
+	[ -r $d/of_node/compatible ] || continue
+	c=$(tr -d '\0' < $d/of_node/compatible)
+	case "$c" in sony,imx586*|sony,imx616*) [ -e $d/driver ] || echo $(basename $d) > /sys/bus/i2c/drivers_probe ;; esac
+done
+echo "nord-camera-fw: camera settings made in $FW"

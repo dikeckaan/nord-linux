@@ -38,7 +38,7 @@ Mainline Linux (7.3) and Ubuntu 26.04 with the Phosh mobile shell on the **OnePl
 | Area | Status |
 |---|---|
 | Earpiece (WCD9380 EAR over SoundWire) | works (PipeWire route "Earpiece", and calls); the EAR PA scale runs from +6 dB (0) down to -18 dB (16) |
-| Cameras | the rear ultrawide (Hynix HI846, 8 MP) works through libcamera's simple pipeline and software ISP: PipeWire offers it as "Built-in Back Camera" (GNOME Snapshot), 1624x1224 at ~15 fps, no tuning yet. The PM8008 camera PMIC comes up since patch 0033 (its reset pin is an eGPIO). The main IMX586 and the front IMX616 have no mainline drivers; the macro and depth sensors are not described yet |
+| Cameras | rear ultrawide (Hynix HI846, mainline driver, patches 0034-0036) and front (Sony IMX616, `sony-fw-sensor`, patch 0039) work through libcamera's simple pipeline and software ISP; PipeWire offers "Built-in Back Camera" and "Built-in Front Camera" (GNOME Snapshot). The Sony driver carries no register settings: `nord-camera-fw` builds them on the phone from its own vendor partition (`/usr/lib/firmware/qcom/sm7250/oneplus/avicii/imx*.bin`, see below). The main camera (IMX586) sends over C-PHY: camss has it on SM7250 since patch 0037, not tested yet. Colours are off (magenta cast from libcamera's CPU ISP, see `hi846.yaml`); the macro and depth sensors are not described yet |
 | Fingerprint (Goodix, behind TrustZone) | not possible on mainline: the sensor is only reachable from a QSEE trusted app |
 | Suspend (s2idle) | disabled: a GPU job submitted while tasks freeze hangs the GPU |
 | Modem first boot after power-on | stalls now and then; `nord-modem` restarts it (adds 25 s per try). Stopping a stalled modem after the interconnects forced `sync_state` hangs the SoC, so that is delayed to ~316 s (`deferred_probe_timeout=300`) and `nord-modem` makes no stop after 290 s (in 6 test boots: 3 stalled, up to 4 tries) |
@@ -99,6 +99,12 @@ done
 
 Everything else (modem, Wi-Fi board data, Bluetooth, DSP and sensor files) is used straight from
 the phone's partitions at runtime; the Adreno microcode comes from linux-firmware.
+
+The camera sensor settings are not in this repository either: the Sony sensor driver
+(`sony-fw-sensor`) loads its register lists from a firmware file, and `nord-camera-fw` (a boot
+service) makes that file on the phone from Android's camera module files on the vendor partition
+(`tools/camera/sensor-fw.py`, `tools/camera/chromatix-regs.py` read the CamX format). Run
+`nord-camera-fw --force` to rebuild it.
 
 ```sh
 docker build -t nord-kbuild kernel

@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: CC0-1.0
+# OnePlus Nord rear ultrawide (Hynix HI846) for libcamera's software ISP.
+#
+# Measured 2026-12-03 with the camera against a MacBook Air M4 display showing sRGB patches
+# (tools/camera/hi846-calibration-2026-12-03.txt: raw RAW10 means of the frame centre, exposure
+# 2400 lines, no gain): black level 64/1023, white balance gains R 2.355 B 1.519 for the display
+# white (D65), and this colour matrix (least squares on the white-balanced patches, rows
+# normalised to keep white; every patch within 0.02 of its target):
+#     1.983  -1.021   0.038
+#    -0.293   1.574  -0.280
+#    -0.053  -0.690   1.743
+# It is not enabled: libcamera 0.7's CPU software ISP turns the white patch magenta on this
+# camera even with an identity matrix (R 144 G 120 B 128 for white, AWB gains R 2.43 B 1.47,
+# i.e. right), so the cast comes after white balance; the matrix on top made it worse.
+%YAML 1.1
+---
+version: 1
+algorithms:
+  - BlackLevel:
+      blackLevel: 4096
+  - Awb:
+  - Adjust:
+  - Agc:
+...
