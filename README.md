@@ -1,6 +1,6 @@
 # nord-linux
 
-Mainline Linux (7.3) and Ubuntu 26.04 with the Phosh mobile shell on the **OnePlus Nord**
+Mainline Linux (7.4) and Ubuntu 26.04 with the Phosh mobile shell on the **OnePlus Nord**
 (`avicii`, Snapdragon 765G / SM7250). Android stays installed on slot b; Linux boots from slot a.
 
 > **Status: experimental, for developers.** There is no installable image yet: you build the

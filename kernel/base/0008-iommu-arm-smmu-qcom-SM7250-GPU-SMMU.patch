@@ -1,9 +1,13 @@
-Subject: iommu/arm-smmu-qcom: SM7250 GPU SMMU
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Thu, 3 Dec 2026 18:01:47 +0000
+Subject: [PATCH 08/14] iommu/arm-smmu-qcom: SM7250 GPU SMMU
 
 Combined diff of the following commits (base v7.3-rc7):
 
   - iommu/arm-smmu-qcom: skip PRR setup on the SM7250 GPU SMMU
 
+Rebased on v7.4-rc5 from lazybrar/avicii-mainline 08-iommu.patch.
 ---
  drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c | 1 +
  1 file changed, 1 insertion(+)
@@ -20,3 +24,6 @@ index 795e8ec7e..55071eb03 100644
  	    !of_device_is_compatible(np, "qcom,sm8250-smmu-500") &&
  	    of_device_is_compatible(np, "qcom,adreno-smmu")) {
  		priv->set_prr_bit = qcom_adreno_smmu_set_prr_bit;
+-- 
+2.53.0
+

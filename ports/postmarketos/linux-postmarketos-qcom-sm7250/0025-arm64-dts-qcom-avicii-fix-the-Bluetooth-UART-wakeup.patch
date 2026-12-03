@@ -1,8 +1,8 @@
-From 394f96ef50d57b5a10ba19a3caaec21273b2e2f9 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: build <build@nord>
 Date: Wed, 2 Dec 2026 06:56:59 +0000
-Subject: [PATCH] arm64: dts: qcom: sm7250-oneplus-avicii: fix the Bluetooth
- UART wakeup
+Subject: [PATCH 11/44] arm64: dts: qcom: sm7250-oneplus-avicii: fix the
+ Bluetooth UART wakeup
 
 The UART RX line idles high, so the level-high wakeup interrupt on it
 was always pending. Use a falling-edge wakeup and leave RTS and TX

@@ -1,7 +1,7 @@
-From d938d1be4f717ef65f790bb26f6c4079ecb02563 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: build <build@nord>
 Date: Wed, 2 Dec 2026 17:26:18 +0000
-Subject: [PATCH 24/24] arm64: dts: qcom: sm7250, avicii: add the QDSP6 voice
+Subject: [PATCH 24/44] arm64: dts: qcom: sm7250, avicii: add the QDSP6 voice
  services
 
 MVM, CVS and CVP live on the ADSP's APR like the other audio services

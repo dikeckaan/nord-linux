@@ -1,7 +1,7 @@
 # Maintainer: Abdurrahman Kaan Dikeç <dikeckaan@gmail.com>
 _flavor="postmarketos-qcom-sm7250"
 pkgname=linux-$_flavor
-pkgver=7.3_rc7
+pkgver=7.4_rc5
 pkgrel=0
 pkgdesc="Mainline kernel with SM7250 (Snapdragon 765G) and OnePlus Nord patches"
 arch="aarch64"
@@ -39,20 +39,20 @@ _config="config-$_flavor.$arch"
 source="
 	https://git.kernel.org/torvalds/t/linux-$_tag.tar.gz
 	$_config
-	0001-avicii-bindings.patch
-	0002-avicii-clk.patch
-	0003-avicii-pinctrl.patch
-	0004-avicii-interconnect.patch
-	0005-avicii-soc-pm.patch
-	0006-avicii-ufs.patch
-	0007-avicii-display.patch
-	0008-avicii-iommu.patch
-	0009-avicii-power.patch
-	0010-avicii-touch.patch
-	0011-avicii-remoteproc.patch
-	0012-avicii-audio.patch
-	0013-avicii-media.patch
-	0014-avicii-dts.patch
+	0001-avicii-dt-bindings-for-SM7250-and-OnePlus-avicii.patch
+	0002-avicii-clk-qcom-SM7250-clock-controllers.patch
+	0003-avicii-pinctrl-qcom-SM7250-TLMM.patch
+	0004-avicii-interconnect-qcom-SM7250-RPMh-NoC.patch
+	0005-avicii-soc-pmdomain-phy-qcom-SM7250-support.patch
+	0006-avicii-ufs-qcom-SM7250-fixes.patch
+	0007-avicii-drm-SM7250-display-Samsung-AMS644VK04-panel-Adreno-6.patch
+	0008-avicii-iommu-arm-smmu-qcom-SM7250-GPU-SMMU.patch
+	0009-avicii-power-supply-PM7250B-charger-BQ27411-gauge.patch
+	0010-avicii-Input-Goodix-GT9886-touchscreen.patch
+	0011-avicii-remoteproc-qcom-pas-SM7250-ADSP.patch
+	0012-avicii-ASoC-codecs-NXP-Goodix-TFA9874-amplifier.patch
+	0013-avicii-media-i2c-SM7250-camera-camss-CCI-hi846-untested.patch
+	0014-avicii-arm64-dts-qcom-SM7250-and-OnePlus-Nord-avicii.patch
 	0015-net-ipa-add-SM7250-IPA-v4.7-with-lito-memory-layout.patch
 	0016-arm64-dts-qcom-sm7250-add-IPA-avicii-enable-it.patch
 	0017-drm-panel-ams644vk04-make-the-DSC-output-work-like-downstream.patch
@@ -97,6 +97,7 @@ source="
 	0056-media-i2c-gc5035-orientation-and-rotation-controls.patch
 	0057-media-i2c-gc5035-report-the-pixel-array-through-get_.patch
 	0058-arm64-dts-qcom-sm7250-oneplus-avicii-ultrawide-camer.patch
+	0059-media-qcom-camss-stop-the-started-subdevices-when-a-.patch
 "
 builddir="$srcdir/linux-$_tag"
 

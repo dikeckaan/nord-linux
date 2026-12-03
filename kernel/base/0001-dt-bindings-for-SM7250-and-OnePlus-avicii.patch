@@ -1,4 +1,7 @@
-Subject: dt-bindings for SM7250 and OnePlus avicii
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Thu, 3 Dec 2026 18:01:43 +0000
+Subject: [PATCH 01/14] dt-bindings for SM7250 and OnePlus avicii
 
 Combined diff of the following commits (base v7.3-rc7):
 
@@ -38,44 +41,59 @@ Combined diff of the following commits (base v7.3-rc7):
   - dt-bindings: media: camss: Add SM7250 camera subsystem
   - dt-bindings: use the GitHub noreply address in maintainer entries
 
+Rebased on v7.4-rc5 from lazybrar/avicii-mainline 01-bindings.patch.
 ---
- Documentation/devicetree/bindings/clock/qcom,gpucc.yaml         |   2 +
- Documentation/devicetree/bindings/clock/qcom,rpmhcc.yaml        |   1 +
- Documentation/devicetree/bindings/clock/qcom,sm6375-gcc.yaml    |   6 +-
- Documentation/devicetree/bindings/clock/qcom,sm7250-camcc.yaml  |  78 ++++++++
- Documentation/devicetree/bindings/clock/qcom,sm7250-dispcc.yaml |  73 +++++++
- .../devicetree/bindings/clock/qcom,sm7250-videocc.yaml          |  58 ++++++
- Documentation/devicetree/bindings/cpufreq/cpufreq-qcom-hw.yaml  |   1 +
- .../devicetree/bindings/display/msm/dsi-controller-main.yaml    |   2 +
- Documentation/devicetree/bindings/display/msm/gmu.yaml          |   1 +
- .../devicetree/bindings/display/panel/samsung,ams644vk04.yaml   |  73 +++++++
- Documentation/devicetree/bindings/firmware/qcom,scm.yaml        |   1 +
- Documentation/devicetree/bindings/i2c/qcom,i2c-cci.yaml         |   2 +
- Documentation/devicetree/bindings/input/awinic,aw8697.yaml      |  48 +++++
- .../devicetree/bindings/input/touchscreen/goodix,gt9886.yaml    |  67 +++++++
- .../devicetree/bindings/interconnect/qcom,sm7250-rpmh.yaml      | 102 ++++++++++
- .../devicetree/bindings/interrupt-controller/qcom,pdc.yaml      |   1 +
- Documentation/devicetree/bindings/iommu/arm,smmu.yaml           |   1 +
- Documentation/devicetree/bindings/mailbox/qcom-ipcc.yaml        |   1 +
- Documentation/devicetree/bindings/media/qcom,sm7250-camss.yaml  | 291 ++++++++++++++++++++++++++++
- Documentation/devicetree/bindings/media/qcom,sm7250-venus.yaml  | 145 ++++++++++++++
- Documentation/devicetree/bindings/nvmem/qcom,qfprom.yaml        |   1 +
- .../devicetree/bindings/phy/qcom,sc8280xp-qmp-ufs-phy.yaml      |   2 +
- Documentation/devicetree/bindings/pinctrl/qcom,sm7250-tlmm.yaml | 158 +++++++++++++++
- Documentation/devicetree/bindings/power/qcom,rpmpd.yaml         |   1 +
- .../devicetree/bindings/power/supply/qcom,pm7250b-charger.yaml  |  44 +++++
- .../devicetree/bindings/remoteproc/qcom,sm6350-pas.yaml         |  21 ++
- Documentation/devicetree/bindings/sound/nxp,tfa9874.yaml        |  62 ++++++
- Documentation/devicetree/bindings/thermal/qcom-tsens.yaml       |   1 +
- Documentation/devicetree/bindings/ufs/qcom,sc7180-ufshc.yaml    |   2 +
- include/dt-bindings/arm/qcom,ids.h                              |   1 +
- include/dt-bindings/clock/qcom,camcc-sm7250.h                   | 111 +++++++++++
- include/dt-bindings/clock/qcom,gpucc-sm7250.h                   |  36 ++++
- include/dt-bindings/clock/qcom,sm7250-dispcc.h                  |  62 ++++++
- include/dt-bindings/clock/qcom,sm7250-gcc.h                     | 163 ++++++++++++++++
- include/dt-bindings/clock/qcom,sm7250-videocc.h                 |  36 ++++
- include/dt-bindings/interconnect/qcom,sm7250-rpmh.h             | 151 +++++++++++++++
- 36 files changed, 1804 insertions(+), 2 deletions(-)
+ .../devicetree/bindings/clock/qcom,gpucc.yaml |   2 +
+ .../bindings/clock/qcom,sm6375-gcc.yaml       |   3 +-
+ .../bindings/clock/qcom,sm7250-camcc.yaml     |  78 +++++
+ .../bindings/clock/qcom,sm7250-dispcc.yaml    |  73 +++++
+ .../bindings/clock/qcom,sm7250-videocc.yaml   |  58 ++++
+ .../bindings/cpufreq/cpufreq-qcom-hw.yaml     |   1 +
+ .../display/msm/dsi-controller-main.yaml      |   2 +
+ .../devicetree/bindings/display/msm/gmu.yaml  |   1 +
+ .../display/panel/samsung,ams644vk04.yaml     |  73 +++++
+ .../bindings/firmware/qcom,scm.yaml           |   1 +
+ .../devicetree/bindings/i2c/qcom,i2c-cci.yaml |   2 +
+ .../bindings/input/awinic,aw8697.yaml         |  48 +++
+ .../input/touchscreen/goodix,gt9886.yaml      |  67 ++++
+ .../interconnect/qcom,sm7250-rpmh.yaml        | 102 ++++++
+ .../devicetree/bindings/iommu/arm,smmu.yaml   |   1 +
+ .../bindings/mailbox/qcom-ipcc.yaml           |   1 +
+ .../bindings/media/qcom,sm7250-camss.yaml     | 291 ++++++++++++++++++
+ .../bindings/media/qcom,sm7250-venus.yaml     | 145 +++++++++
+ .../bindings/nvmem/qcom,qfprom.yaml           |   1 +
+ .../phy/qcom,sc8280xp-qmp-ufs-phy.yaml        |   2 +
+ .../bindings/pinctrl/qcom,sm7250-tlmm.yaml    | 158 ++++++++++
+ .../power/supply/qcom,pm7250b-charger.yaml    |  44 +++
+ .../bindings/remoteproc/qcom,sm6350-pas.yaml  |  21 ++
+ .../bindings/sound/nxp,tfa9874.yaml           |  62 ++++
+ .../bindings/thermal/qcom-tsens.yaml          |   1 +
+ .../bindings/ufs/qcom,sc7180-ufshc.yaml       |   2 +
+ include/dt-bindings/clock/qcom,camcc-sm7250.h | 111 +++++++
+ include/dt-bindings/clock/qcom,gpucc-sm7250.h |  36 +++
+ .../dt-bindings/clock/qcom,sm7250-dispcc.h    |  62 ++++
+ include/dt-bindings/clock/qcom,sm7250-gcc.h   | 163 ++++++++++
+ .../dt-bindings/clock/qcom,sm7250-videocc.h   |  36 +++
+ .../interconnect/qcom,sm7250-rpmh.h           | 151 +++++++++
+ 32 files changed, 1798 insertions(+), 1 deletion(-)
+ create mode 100644 Documentation/devicetree/bindings/clock/qcom,sm7250-camcc.yaml
+ create mode 100644 Documentation/devicetree/bindings/clock/qcom,sm7250-dispcc.yaml
+ create mode 100644 Documentation/devicetree/bindings/clock/qcom,sm7250-videocc.yaml
+ create mode 100644 Documentation/devicetree/bindings/display/panel/samsung,ams644vk04.yaml
+ create mode 100644 Documentation/devicetree/bindings/input/awinic,aw8697.yaml
+ create mode 100644 Documentation/devicetree/bindings/input/touchscreen/goodix,gt9886.yaml
+ create mode 100644 Documentation/devicetree/bindings/interconnect/qcom,sm7250-rpmh.yaml
+ create mode 100644 Documentation/devicetree/bindings/media/qcom,sm7250-camss.yaml
+ create mode 100644 Documentation/devicetree/bindings/media/qcom,sm7250-venus.yaml
+ create mode 100644 Documentation/devicetree/bindings/pinctrl/qcom,sm7250-tlmm.yaml
+ create mode 100644 Documentation/devicetree/bindings/power/supply/qcom,pm7250b-charger.yaml
+ create mode 100644 Documentation/devicetree/bindings/sound/nxp,tfa9874.yaml
+ create mode 100644 include/dt-bindings/clock/qcom,camcc-sm7250.h
+ create mode 100644 include/dt-bindings/clock/qcom,gpucc-sm7250.h
+ create mode 100644 include/dt-bindings/clock/qcom,sm7250-dispcc.h
+ create mode 100644 include/dt-bindings/clock/qcom,sm7250-gcc.h
+ create mode 100644 include/dt-bindings/clock/qcom,sm7250-videocc.h
+ create mode 100644 include/dt-bindings/interconnect/qcom,sm7250-rpmh.h
 
 diff --git a/Documentation/devicetree/bindings/clock/qcom,gpucc.yaml b/Documentation/devicetree/bindings/clock/qcom,gpucc.yaml
 index 3ac441900..d262455f3 100644
@@ -97,38 +115,23 @@ index 3ac441900..d262455f3 100644
        - qcom,sm8150-gpucc
        - qcom,sm8250-gpucc
        - qcom,sm8350-gpucc
-diff --git a/Documentation/devicetree/bindings/clock/qcom,rpmhcc.yaml b/Documentation/devicetree/bindings/clock/qcom,rpmhcc.yaml
-index 2b446aca5..45d3cc861 100644
---- a/Documentation/devicetree/bindings/clock/qcom,rpmhcc.yaml
-+++ b/Documentation/devicetree/bindings/clock/qcom,rpmhcc.yaml
-@@ -39,6 +39,7 @@ properties:
-           - qcom,sdx75-rpmh-clk
-           - qcom,sm4450-rpmh-clk
-           - qcom,sm6350-rpmh-clk
-+          - qcom,sm7250-rpmh-clk
-           - qcom,sm8150-rpmh-clk
-           - qcom,sm8250-rpmh-clk
-           - qcom,sm8350-rpmh-clk
 diff --git a/Documentation/devicetree/bindings/clock/qcom,sm6375-gcc.yaml b/Documentation/devicetree/bindings/clock/qcom,sm6375-gcc.yaml
-index 66dfa72fa..ca408c3b5 100644
+index b4ad2ad14..a253c42b7 100644
 --- a/Documentation/devicetree/bindings/clock/qcom,sm6375-gcc.yaml
 +++ b/Documentation/devicetree/bindings/clock/qcom,sm6375-gcc.yaml
 @@ -4,7 +4,7 @@
  $id: http://devicetree.org/schemas/clock/qcom,sm6375-gcc.yaml#
  $schema: http://devicetree.org/meta-schemas/core.yaml#
  
--title: Qualcomm Global Clock & Reset Controller on SM6375
-+title: Qualcomm Global Clock & Reset Controller on SM6375 and SM7250
+-title: Qualcomm Global Clock & Reset Controller on SM6375 and SM7150
++title: Qualcomm Global Clock & Reset Controller on SM6375, SM7150 and SM7250
  
  maintainers:
    - Konrad Dybcio <konradybcio@kernel.org>
-@@ -20,7 +20,9 @@ allOf:
- 
- properties:
-   compatible:
--    const: qcom,sm6375-gcc
-+    enum:
-+      - qcom,sm6375-gcc
+@@ -26,6 +26,7 @@ properties:
+     enum:
+       - qcom,sm6375-gcc
+       - qcom,sm7150-gcc
 +      - qcom,sm7250-gcc
  
    clocks:
@@ -393,7 +396,7 @@ index e4fd1cbbd..d447d7cc1 100644
                - qcom,sm8250-dsi-ctrl
                - qcom,sm8350-dsi-ctrl
 diff --git a/Documentation/devicetree/bindings/display/msm/gmu.yaml b/Documentation/devicetree/bindings/display/msm/gmu.yaml
-index 9e459f12c..d71a6166f 100644
+index 07f0e547b..479f12af7 100644
 --- a/Documentation/devicetree/bindings/display/msm/gmu.yaml
 +++ b/Documentation/devicetree/bindings/display/msm/gmu.yaml
 @@ -217,6 +217,7 @@ allOf:
@@ -484,10 +487,10 @@ index 000000000..bb5c02bae
 +
 +...
 diff --git a/Documentation/devicetree/bindings/firmware/qcom,scm.yaml b/Documentation/devicetree/bindings/firmware/qcom,scm.yaml
-index 037d4ad8f..0cbdb3b2f 100644
+index 40a267c54..ee02a9c20 100644
 --- a/Documentation/devicetree/bindings/firmware/qcom,scm.yaml
 +++ b/Documentation/devicetree/bindings/firmware/qcom,scm.yaml
-@@ -74,6 +74,7 @@ properties:
+@@ -76,6 +76,7 @@ properties:
            - qcom,scm-sm6350
            - qcom,scm-sm6375
            - qcom,scm-sm7150
@@ -750,23 +753,11 @@ index 000000000..01822f001
 +            qcom,bcm-voters = <&apps_bcm_voter>;
 +        };
 +    };
-diff --git a/Documentation/devicetree/bindings/interrupt-controller/qcom,pdc.yaml b/Documentation/devicetree/bindings/interrupt-controller/qcom,pdc.yaml
-index 8162a49d4..c30b88589 100644
---- a/Documentation/devicetree/bindings/interrupt-controller/qcom,pdc.yaml
-+++ b/Documentation/devicetree/bindings/interrupt-controller/qcom,pdc.yaml
-@@ -50,6 +50,7 @@ properties:
-           - qcom,sdx75-pdc
-           - qcom,sm4450-pdc
-           - qcom,sm6350-pdc
-+          - qcom,sm7250-pdc
-           - qcom,sm8150-pdc
-           - qcom,sm8250-pdc
-           - qcom,sm8350-pdc
 diff --git a/Documentation/devicetree/bindings/iommu/arm,smmu.yaml b/Documentation/devicetree/bindings/iommu/arm,smmu.yaml
-index ffa33b7f4..c7aeade11 100644
+index 6748351c7..fde48a4a0 100644
 --- a/Documentation/devicetree/bindings/iommu/arm,smmu.yaml
 +++ b/Documentation/devicetree/bindings/iommu/arm,smmu.yaml
-@@ -114,6 +114,7 @@ properties:
+@@ -116,6 +116,7 @@ properties:
                - qcom,shikra-smmu-500
                - qcom,sm6115-smmu-500
                - qcom,sm6125-smmu-500
@@ -1235,10 +1226,10 @@ index 000000000..faf0f81ab
 +        };
 +    };
 diff --git a/Documentation/devicetree/bindings/nvmem/qcom,qfprom.yaml b/Documentation/devicetree/bindings/nvmem/qcom,qfprom.yaml
-index bc0a0898b..3877b46ff 100644
+index 566304ed4..725863d60 100644
 --- a/Documentation/devicetree/bindings/nvmem/qcom,qfprom.yaml
 +++ b/Documentation/devicetree/bindings/nvmem/qcom,qfprom.yaml
-@@ -57,6 +57,7 @@ properties:
+@@ -58,6 +58,7 @@ properties:
            - qcom,sm6115-qfprom
            - qcom,sm6350-qfprom
            - qcom,sm6375-qfprom
@@ -1247,10 +1238,10 @@ index bc0a0898b..3877b46ff 100644
            - qcom,sm8250-qfprom
            - qcom,sm8450-qfprom
 diff --git a/Documentation/devicetree/bindings/phy/qcom,sc8280xp-qmp-ufs-phy.yaml b/Documentation/devicetree/bindings/phy/qcom,sc8280xp-qmp-ufs-phy.yaml
-index 4efe40c0d..4e1bc03dd 100644
+index 10435a0b5..0c714e942 100644
 --- a/Documentation/devicetree/bindings/phy/qcom,sc8280xp-qmp-ufs-phy.yaml
 +++ b/Documentation/devicetree/bindings/phy/qcom,sc8280xp-qmp-ufs-phy.yaml
-@@ -52,6 +52,7 @@ properties:
+@@ -57,6 +57,7 @@ properties:
            - qcom,sm6125-qmp-ufs-phy
            - qcom,sm6350-qmp-ufs-phy
            - qcom,sm7150-qmp-ufs-phy
@@ -1258,7 +1249,7 @@ index 4efe40c0d..4e1bc03dd 100644
            - qcom,sm8150-qmp-ufs-phy
            - qcom,sm8250-qmp-ufs-phy
            - qcom,sm8350-qmp-ufs-phy
-@@ -122,6 +123,7 @@ allOf:
+@@ -128,6 +129,7 @@ allOf:
                - qcom,sm6125-qmp-ufs-phy
                - qcom,sm6350-qmp-ufs-phy
                - qcom,sm7150-qmp-ufs-phy
@@ -1430,18 +1421,6 @@ index 000000000..c95774d82
 +        };
 +    };
 +...
-diff --git a/Documentation/devicetree/bindings/power/qcom,rpmpd.yaml b/Documentation/devicetree/bindings/power/qcom,rpmpd.yaml
-index 0a45e1f55..e08441915 100644
---- a/Documentation/devicetree/bindings/power/qcom,rpmpd.yaml
-+++ b/Documentation/devicetree/bindings/power/qcom,rpmpd.yaml
-@@ -63,6 +63,7 @@ properties:
-           - qcom,sm6350-rpmhpd
-           - qcom,sm6375-rpmpd
-           - qcom,sm7150-rpmhpd
-+          - qcom,sm7250-rpmhpd
-           - qcom,sm8150-rpmhpd
-           - qcom,sm8250-rpmhpd
-           - qcom,sm8350-rpmhpd
 diff --git a/Documentation/devicetree/bindings/power/supply/qcom,pm7250b-charger.yaml b/Documentation/devicetree/bindings/power/supply/qcom,pm7250b-charger.yaml
 new file mode 100644
 index 000000000..9912c0149
@@ -1619,10 +1598,10 @@ index 000000000..d60670039
 +      };
 +    };
 diff --git a/Documentation/devicetree/bindings/thermal/qcom-tsens.yaml b/Documentation/devicetree/bindings/thermal/qcom-tsens.yaml
-index 5a8f7673e..5bc57e20c 100644
+index c78074fbc..e6b290f18 100644
 --- a/Documentation/devicetree/bindings/thermal/qcom-tsens.yaml
 +++ b/Documentation/devicetree/bindings/thermal/qcom-tsens.yaml
-@@ -81,6 +81,7 @@ properties:
+@@ -82,6 +82,7 @@ properties:
                - qcom,sm6115-tsens
                - qcom,sm6350-tsens
                - qcom,sm6375-tsens
@@ -1650,18 +1629,6 @@ index 3c407426d..1fbdc2b0f 100644
                - qcom,sm8250-ufshc
                - qcom,sm8350-ufshc
                - qcom,sm8450-ufshc
-diff --git a/include/dt-bindings/arm/qcom,ids.h b/include/dt-bindings/arm/qcom,ids.h
-index 2cf433f61..b63e4a0b8 100644
---- a/include/dt-bindings/arm/qcom,ids.h
-+++ b/include/dt-bindings/arm/qcom,ids.h
-@@ -209,6 +209,7 @@
- #define QCOM_ID_IPQ8172			397
- #define QCOM_ID_IPQ8173			398
- #define QCOM_ID_IPQ8174			399
-+#define QCOM_ID_SM7250			400
- #define QCOM_ID_IPQ6018			402
- #define QCOM_ID_IPQ6028			403
- #define QCOM_ID_SDM429W			416
 diff --git a/include/dt-bindings/clock/qcom,camcc-sm7250.h b/include/dt-bindings/clock/qcom,camcc-sm7250.h
 new file mode 100644
 index 000000000..5896dce57
@@ -2257,3 +2224,6 @@ index 000000000..a3b964438
 +#define SLAVE_TCU			13
 +
 +#endif
+-- 
+2.53.0
+

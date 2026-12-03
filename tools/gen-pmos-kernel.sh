@@ -5,7 +5,7 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd); K=$ROOT/ports/postmarketos/linux-postmarketos-qcom-sm7250
 find "$K" -maxdepth 1 -name '*.patch' -delete
 i=1
-for p in "$ROOT"/third_party/avicii-mainline/patches/*.patch; do
+for p in "$ROOT"/kernel/base/*.patch; do
 	cp "$p" "$K/$(printf %04d $i)-avicii-$(basename "$p" | sed 's/^[0-9]*-//')"; i=$((i+1))
 done
 for p in "$ROOT"/kernel/patches/*.patch; do

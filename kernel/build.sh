@@ -7,7 +7,7 @@
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(dirname "$HERE")
-TAG=${KERNEL_TAG:-v7.3-rc7}
+TAG=${KERNEL_TAG:-v7.4-rc5}
 UPSTREAM_REV=71944476a1394d0e6faa6ee95fb157a29dce6943   # lazybrar/avicii-mainline, 2026-10-25
 mkdir -p "$HERE/out"
 if [ ! -d "$ROOT/third_party/avicii-mainline" ]; then
@@ -23,17 +23,20 @@ docker run --rm -i \
   -e TAG="$TAG" nord-kbuild bash -s <<'EOF'
 set -euo pipefail
 cd /src
-[ -d linux ] || git clone -q --depth 1 --branch "$TAG" https://github.com/torvalds/linux.git linux
-cd linux
+# one tree per base tag; the tag is fetched shallow
+if [ ! -d "linux-$TAG" ]; then
+	git init -q "linux-$TAG"
+	git -C "linux-$TAG" remote add origin https://github.com/torvalds/linux.git
+	git -C "linux-$TAG" fetch -q --depth 1 origin tag "$TAG"
+fi
+cd "linux-$TAG"
 git config user.email build@nord; git config user.name build
 # Re-apply patches from a clean base every time so the tree always matches the repo.
 git am --abort 2>/dev/null || true; rm -rf .git/rebase-apply
 git reset -q --hard HEAD && git clean -qfdx
-base=$(git rev-list --max-parents=0 HEAD | tail -1)
-git reset -q --hard "$base"
-for p in /upstream/patches/*.patch; do git apply --index "$p"; done
-git commit -qm "avicii-mainline patches"
-for p in /nord/patches/*.patch /private/*/kernel/patches/*.patch; do
+git checkout -q -B nord "$TAG"
+# kernel/base: lazybrar's avicii-mainline series (SoC and board support), rebased on $TAG
+for p in /nord/base/*.patch /nord/patches/*.patch /private/*/kernel/patches/*.patch; do
 	[ -e "$p" ] || continue; echo "applying $p"; git am -q "$p"
 done
 O=/src/out

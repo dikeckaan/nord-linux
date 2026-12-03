@@ -1,8 +1,8 @@
-From f1f011aa95d79a818364edea23e1f9d19448faeb Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: build <build@nord>
 Date: Wed, 2 Dec 2026 20:36:52 +0000
-Subject: [PATCH] soundwire: qcom: program the stream synchronization point
- period
+Subject: [PATCH 27/44] soundwire: qcom: program the stream synchronization
+ point period
 
 The frame control register's SSP period field was never written, so it
 stayed 0. The vendor driver sets it to bus clock * 2 / (rows * cols *
@@ -15,10 +15,10 @@ WCD9380 earpiece path back).
  1 file changed, 23 insertions(+)
 
 diff --git a/drivers/soundwire/qcom.c b/drivers/soundwire/qcom.c
-index 55678a30c..b461fe956 100644
+index a4cb62897..ee48da45c 100644
 --- a/drivers/soundwire/qcom.c
 +++ b/drivers/soundwire/qcom.c
-@@ -93,6 +93,9 @@
+@@ -95,6 +95,9 @@
  #define SWRM_MCP_FRAME_CTRL_BANK_ADDR(m)		(0x101C + 0x40 * (m))
  #define SWRM_MCP_FRAME_CTRL_BANK_COL_CTRL_BMSK			GENMASK(2, 0)
  #define SWRM_MCP_FRAME_CTRL_BANK_ROW_CTRL_BMSK			GENMASK(7, 3)
@@ -28,7 +28,7 @@ index 55678a30c..b461fe956 100644
  #define SWRM_MCP_BUS_CTRL					0x1044
  #define SWRM_MCP_BUS_CLK_START					BIT(1)
  #define SWRM_MCP_CFG_ADDR					0x1048
-@@ -1014,6 +1017,24 @@ static enum sdw_command_response qcom_swrm_xfer_msg(struct sdw_bus *bus,
+@@ -1080,6 +1083,24 @@ static enum sdw_command_response qcom_swrm_xfer_msg(struct sdw_bus *bus,
  	return SDW_CMD_OK;
  }
  
@@ -53,7 +53,7 @@ index 55678a30c..b461fe956 100644
  static int qcom_swrm_pre_bank_switch(struct sdw_bus *bus)
  {
  	u32 reg = SWRM_MCP_FRAME_CTRL_BANK_ADDR(bus->params.next_bank);
-@@ -1024,6 +1045,8 @@ static int qcom_swrm_pre_bank_switch(struct sdw_bus *bus)
+@@ -1090,6 +1111,8 @@ static int qcom_swrm_pre_bank_switch(struct sdw_bus *bus)
  
  	u32p_replace_bits(&val, ctrl->cols_index, SWRM_MCP_FRAME_CTRL_BANK_COL_CTRL_BMSK);
  	u32p_replace_bits(&val, ctrl->rows_index, SWRM_MCP_FRAME_CTRL_BANK_ROW_CTRL_BMSK);

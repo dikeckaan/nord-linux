@@ -1,8 +1,8 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: build <build@nord>
 Date: Wed, 2 Dec 2026 22:14:01 +0000
-Subject: [PATCH] ASoC: tfa9874: switch the amplifier with the stream mute, not
- DAPM
+Subject: [PATCH 29/44] ASoC: tfa9874: switch the amplifier with the stream
+ mute, not DAPM
 
 DAPM powers the playback path at prepare. PipeWire prepares each PCM it
 probes (every session start, so at each boot) without starting it, so the

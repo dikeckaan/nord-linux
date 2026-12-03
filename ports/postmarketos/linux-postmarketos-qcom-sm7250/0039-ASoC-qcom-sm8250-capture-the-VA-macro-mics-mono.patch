@@ -1,7 +1,7 @@
-From 9d0d35bcc2f38e6b49f78e32a133620ce9ef799c Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: build <build@nord>
 Date: Wed, 2 Dec 2026 17:51:08 +0000
-Subject: [PATCH] ASoC: qcom: sm8250: capture the VA macro mics mono
+Subject: [PATCH 25/44] ASoC: qcom: sm8250: capture the VA macro mics mono
 
 The machine driver forces two channels on every back end. The VA macro
 DMIC path on the OnePlus Nord uses one decimator, and with a two-channel
@@ -12,10 +12,10 @@ capture port mono.
  1 file changed, 9 insertions(+), 1 deletion(-)
 
 diff --git a/sound/soc/qcom/sm8250.c b/sound/soc/qcom/sm8250.c
-index 76dc3a3f4..bf6737f59 100644
+index d0015e5f5..c8b744a60 100644
 --- a/sound/soc/qcom/sm8250.c
 +++ b/sound/soc/qcom/sm8250.c
-@@ -65,7 +65,15 @@ static int sm8250_be_hw_params_fixup(struct snd_soc_pcm_runtime *rtd,
+@@ -75,7 +75,15 @@ static int sm8250_be_hw_params_fixup(struct snd_soc_pcm_runtime *rtd,
  	struct snd_mask *fmt = hw_param_mask(params, SNDRV_PCM_HW_PARAM_FORMAT);
  
  	rate->min = rate->max = 48000;

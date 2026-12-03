@@ -1,0 +1,71 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Thu, 3 Dec 2026 18:39:59 +0000
+Subject: [PATCH] media: qcom: camss: stop the started subdevices when a start
+ fails
+
+video_start_streaming() starts the subdevices from the video node up to
+the sensor and, when one of them fails, leaves the ones before it
+streaming. The next start of the pipeline then calls s_stream(1) on
+subdevices that are already streaming (WARNING in call_s_stream) and the
+pipeline does not stream again until reboot. On the OnePlus Nord a CCI
+timeout of the sensor while it starts was enough to lose the camera.
+
+Stop the subdevices that were started before the failing one.
+---
+ .../media/platform/qcom/camss/camss-video.c   | 28 +++++++++++++++++--
+ 1 file changed, 26 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/media/platform/qcom/camss/camss-video.c b/drivers/media/platform/qcom/camss/camss-video.c
+index 0852eb6f1..0e0881fb4 100644
+--- a/drivers/media/platform/qcom/camss/camss-video.c
++++ b/drivers/media/platform/qcom/camss/camss-video.c
+@@ -253,7 +253,7 @@ static int video_start_streaming(struct vb2_queue *q, unsigned int count)
+ {
+ 	struct camss_video *video = vb2_get_drv_priv(q);
+ 	struct video_device *vdev = &video->vdev;
+-	struct media_entity *entity;
++	struct media_entity *entity, *failed;
+ 	struct media_pad *pad;
+ 	struct v4l2_subdev *subdev;
+ 	int ret;
+@@ -283,11 +283,35 @@ static int video_start_streaming(struct vb2_queue *q, unsigned int count)
+ 
+ 		ret = v4l2_subdev_call(subdev, video, s_stream, 1);
+ 		if (ret < 0 && ret != -ENOIOCTLCMD)
+-			goto error;
++			goto error_stop;
+ 	}
+ 
+ 	return 0;
+ 
++error_stop:
++	/*
++	 * Stop the subdevices started before the one that failed, from the
++	 * video node up to it, or they stay streaming and every later start
++	 * of this pipeline fails.
++	 */
++	failed = entity;
++	entity = &vdev->entity;
++	while (1) {
++		pad = &entity->pads[0];
++		if (!(pad->flags & MEDIA_PAD_FL_SINK))
++			break;
++
++		pad = media_pad_remote_pad_first(pad);
++		if (!pad || !is_media_entity_v4l2_subdev(pad->entity))
++			break;
++
++		entity = pad->entity;
++		if (entity == failed)
++			break;
++
++		v4l2_subdev_call(media_entity_to_v4l2_subdev(entity), video,
++				 s_stream, 0);
++	}
+ error:
+ 	video_device_pipeline_stop(vdev);
+ 
+-- 
+2.53.0
+

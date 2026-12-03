@@ -1,4 +1,7 @@
-Subject: Input: Goodix GT9886 touchscreen
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Thu, 3 Dec 2026 18:01:49 +0000
+Subject: [PATCH 10/14] Input: Goodix GT9886 touchscreen
 
 Combined diff of the following commits (base v7.3-rc7):
 
@@ -7,14 +10,17 @@ Combined diff of the following commits (base v7.3-rc7):
   - Input: goodix_gt9886: drop contacts outside the panel
   - Input: aw8697 - add Awinic AW8697 haptic driver
 
+Rebased on v7.4-rc5 from lazybrar/avicii-mainline 10-touch.patch.
 ---
- drivers/input/misc/Kconfig                |  13 ++
+ drivers/input/misc/Kconfig                |  13 +
  drivers/input/misc/Makefile               |   1 +
- drivers/input/misc/aw8697.c               | 337 +++++++++++++++++++++++++++++++++++++++++++
- drivers/input/touchscreen/Kconfig         |  13 ++
+ drivers/input/misc/aw8697.c               | 337 +++++++++++++++++++
+ drivers/input/touchscreen/Kconfig         |  13 +
  drivers/input/touchscreen/Makefile        |   1 +
- drivers/input/touchscreen/goodix_gt9886.c | 387 ++++++++++++++++++++++++++++++++++++++++++++++++++
+ drivers/input/touchscreen/goodix_gt9886.c | 387 ++++++++++++++++++++++
  6 files changed, 752 insertions(+)
+ create mode 100644 drivers/input/misc/aw8697.c
+ create mode 100644 drivers/input/touchscreen/goodix_gt9886.c
 
 diff --git a/drivers/input/misc/Kconfig b/drivers/input/misc/Kconfig
 index 169768e3d..8a0ce2000 100644
@@ -824,3 +830,6 @@ index 000000000..025fb1846
 +
 +MODULE_DESCRIPTION("Goodix GT9886 I2C touchscreen driver");
 +MODULE_LICENSE("GPL");
+-- 
+2.53.0
+

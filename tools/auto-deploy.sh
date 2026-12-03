@@ -17,7 +17,8 @@ while true; do
 	if ping -c1 -t1 172.16.42.1 >/dev/null 2>&1 && $SSH true 2>/dev/null; then
 		sleep 20   # let boot settle
 		echo "$(date +%T) linux up: installing modules"
-		$SSH 'tar -C / -xzf - && depmod -a 7.3.0-rc7-nord && echo modules ok' < "$ROOT/kernel/out/modules.tar.gz"
+		KV=$(tar tzf "$ROOT/kernel/out/modules.tar.gz" | sed -n 's|^usr/lib/modules/\([^/]*\)/.*|\1|p' | head -1)
+		$SSH "tar -C / -xzf - && depmod -a $KV && echo modules ok" < "$ROOT/kernel/out/modules.tar.gz"
 		echo "$(date +%T) installing overlay: ${PATHS[*]}"
 		(cd "$ROOT/rootfs/overlay" && COPYFILE_DISABLE=1 tar cf - --no-xattrs "${PATHS[@]}") |
 			$SSH 'tar xof - -C / && systemctl daemon-reload && echo overlay ok'

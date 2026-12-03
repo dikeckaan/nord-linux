@@ -1,8 +1,8 @@
-From 7cd668c9b2d8c5d1e372575d89021c59916ebf5d Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: build <build@nord>
 Date: Wed, 2 Dec 2026 06:40:08 +0000
-Subject: [PATCH] soc: qcom: add the OPLUS sensor description for the SSC;
- avicii: describe its sensors
+Subject: [PATCH 10/44] soc: qcom: add the OPLUS sensor description for the
+ SSC; avicii: describe its sensors
 
 The OnePlus builds of the Sensor Core firmware only probe the physical
 sensors the kernel lists for them in SMEM item 130 (oplus,sensor-devinfo
@@ -130,10 +130,10 @@ index 0e496c36c..8347e8a1c 100644
  
  &apps_rsc {
 diff --git a/drivers/soc/qcom/Kconfig b/drivers/soc/qcom/Kconfig
-index 2b524154d..63b6e1002 100644
+index 535c86191..c95295b19 100644
 --- a/drivers/soc/qcom/Kconfig
 +++ b/drivers/soc/qcom/Kconfig
-@@ -306,6 +306,15 @@ config QCOM_MDT_LOADER
+@@ -305,6 +305,15 @@ config QCOM_MDT_LOADER
  	tristate
  	select QCOM_SCM
  
@@ -150,10 +150,10 @@ index 2b524154d..63b6e1002 100644
  	tristate
  	select QCOM_QMI_HELPERS
 diff --git a/drivers/soc/qcom/Makefile b/drivers/soc/qcom/Makefile
-index 798643be3..ea3746ce4 100644
+index bddd6f0a5..af0618fce 100644
 --- a/drivers/soc/qcom/Makefile
 +++ b/drivers/soc/qcom/Makefile
-@@ -41,3 +41,4 @@ qcom_ice-objs			+= ice.o
+@@ -42,3 +42,4 @@ qcom_ice-objs			+= ice.o
  obj-$(CONFIG_QCOM_INLINE_CRYPTO_ENGINE)	+= qcom_ice.o
  obj-$(CONFIG_QCOM_PBS) +=	qcom-pbs.o
  obj-$(CONFIG_QCOM_UBWC_CONFIG) += ubwc_config.o

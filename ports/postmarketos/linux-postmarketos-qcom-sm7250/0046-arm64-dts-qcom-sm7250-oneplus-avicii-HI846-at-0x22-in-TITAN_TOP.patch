@@ -1,8 +1,8 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: build <build@nord>
 Date: Thu, 3 Dec 2026 08:31:39 +0000
-Subject: [PATCH] arm64: dts: qcom: sm7250-oneplus-avicii: HI846 at 0x22, in
- TITAN_TOP
+Subject: [PATCH 32/44] arm64: dts: qcom: sm7250-oneplus-avicii: HI846 at 0x22,
+ in TITAN_TOP
 
 The ultrawide HI846 never probed: with the PM8008 rails up it still
 NACKed at 0x20. Powered by hand, the CCI bus shows it at 0x22 (chip ID

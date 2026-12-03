@@ -1,21 +1,26 @@
-Subject: interconnect: qcom: SM7250 RPMh NoC
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Thu, 3 Dec 2026 18:01:45 +0000
+Subject: [PATCH 04/14] interconnect: qcom: SM7250 RPMh NoC
 
 Combined diff of the following commits (base v7.3-rc7):
 
   - interconnect: qcom: Add SM7250 interconnect provider driver
   - fixup! interconnect: qcom: Add SM7250 interconnect provider driver
 
+Rebased on v7.4-rc5 from lazybrar/avicii-mainline 04-interconnect.patch.
 ---
  drivers/interconnect/qcom/Kconfig  |   10 +
  drivers/interconnect/qcom/Makefile |    2 +
- drivers/interconnect/qcom/sm7250.c | 1683 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ drivers/interconnect/qcom/sm7250.c | 1683 ++++++++++++++++++++++++++++
  3 files changed, 1695 insertions(+)
+ create mode 100644 drivers/interconnect/qcom/sm7250.c
 
 diff --git a/drivers/interconnect/qcom/Kconfig b/drivers/interconnect/qcom/Kconfig
-index b3187acf9..c4d0c0f0a 100644
+index 7f3a977e8..70432134b 100644
 --- a/drivers/interconnect/qcom/Kconfig
 +++ b/drivers/interconnect/qcom/Kconfig
-@@ -378,6 +378,16 @@ config INTERCONNECT_QCOM_SM7150
+@@ -426,6 +426,16 @@ config INTERCONNECT_QCOM_SM7150
  	  This is a driver for the Qualcomm Network-on-Chip on sm7150-based
  	  platforms.
  
@@ -33,10 +38,10 @@ index b3187acf9..c4d0c0f0a 100644
  	tristate "Qualcomm Milos interconnect driver"
  	depends on INTERCONNECT_QCOM_RPMH_POSSIBLE
 diff --git a/drivers/interconnect/qcom/Makefile b/drivers/interconnect/qcom/Makefile
-index 5f139a370..88ba9b1b4 100644
+index a71478aaf..87d2f6630 100644
 --- a/drivers/interconnect/qcom/Makefile
 +++ b/drivers/interconnect/qcom/Makefile
-@@ -42,6 +42,7 @@ qnoc-shikra-objs			:= shikra.o
+@@ -43,6 +43,7 @@ qnoc-shikra-objs			:= shikra.o
  qnoc-sm6115-objs			:= sm6115.o
  qnoc-sm6350-objs			:= sm6350.o
  qnoc-sm7150-objs			:= sm7150.o
@@ -44,7 +49,7 @@ index 5f139a370..88ba9b1b4 100644
  qnoc-sm8150-objs			:= sm8150.o
  qnoc-sm8250-objs			:= sm8250.o
  qnoc-sm8350-objs			:= sm8350.o
-@@ -91,6 +92,7 @@ obj-$(CONFIG_INTERCONNECT_QCOM_SHIKRA) += qnoc-shikra.o
+@@ -93,6 +94,7 @@ obj-$(CONFIG_INTERCONNECT_QCOM_SHIKRA) += qnoc-shikra.o
  obj-$(CONFIG_INTERCONNECT_QCOM_SM6115) += qnoc-sm6115.o
  obj-$(CONFIG_INTERCONNECT_QCOM_SM6350) += qnoc-sm6350.o
  obj-$(CONFIG_INTERCONNECT_QCOM_SM7150) += qnoc-sm7150.o
@@ -1741,3 +1746,6 @@ index 000000000..cef29b805
 +
 +MODULE_DESCRIPTION("Qualcomm SM7250 NoC driver");
 +MODULE_LICENSE("GPL");
+-- 
+2.53.0
+

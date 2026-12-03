@@ -1,8 +1,8 @@
-From 83a681b9fa8f8f18478a306a51bb6e88d76feddc Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: build <build@nord>
 Date: Wed, 2 Dec 2026 17:03:36 +0000
-Subject: [PATCH] arm64: dts: qcom: avicii: power the digital mics from the
- WCD9380 mic bias
+Subject: [PATCH 20/44] arm64: dts: qcom: avicii: power the digital mics from
+ the WCD9380 mic bias
 
 The Nord's digital mics take their supply from the WCD9380 MIC BIAS
 outputs, as in downstream lito-audio-overlay.dtsi (TX DMIC0/1 on MIC

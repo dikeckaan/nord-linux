@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: build <build@nord>
 Date: Thu, 3 Dec 2026 17:21:20 +0000
-Subject: [PATCH 42/43] media: i2c: GalaxyCore GC5035 sensor driver
+Subject: [PATCH 40/44] media: i2c: GalaxyCore GC5035 sensor driver
 
 The ChromeOS driver (Bitland, Google; chromeos-5.10) ported to the
 current subdev API: the subdev state in place of the pad config,
@@ -12,12 +12,12 @@ OTP (DPC and register updates).
 ---
  drivers/media/i2c/Kconfig  |   11 +
  drivers/media/i2c/Makefile |    1 +
- drivers/media/i2c/gc5035.c | 1975 ++++++++++++++++++++++++++++++++++++
- 3 files changed, 1987 insertions(+)
+ drivers/media/i2c/gc5035.c | 1976 ++++++++++++++++++++++++++++++++++++
+ 3 files changed, 1988 insertions(+)
  create mode 100644 drivers/media/i2c/gc5035.c
 
 diff --git a/drivers/media/i2c/Kconfig b/drivers/media/i2c/Kconfig
-index 2da96c44c..77d28e5a2 100644
+index d5cdc2c48..90d930caa 100644
 --- a/drivers/media/i2c/Kconfig
 +++ b/drivers/media/i2c/Kconfig
 @@ -90,6 +90,17 @@ config VIDEO_GC05A2
@@ -39,7 +39,7 @@ index 2da96c44c..77d28e5a2 100644
  	tristate "GalaxyCore gc08a3 sensor support"
  	select V4L2_CCI_I2C
 diff --git a/drivers/media/i2c/Makefile b/drivers/media/i2c/Makefile
-index 42eb49322..4700ed417 100644
+index 43d723a08..8ba11aaa6 100644
 --- a/drivers/media/i2c/Makefile
 +++ b/drivers/media/i2c/Makefile
 @@ -40,6 +40,7 @@ obj-$(CONFIG_VIDEO_ET8EK8) += et8ek8/
@@ -52,10 +52,10 @@ index 42eb49322..4700ed417 100644
  obj-$(CONFIG_VIDEO_HI556) += hi556.o
 diff --git a/drivers/media/i2c/gc5035.c b/drivers/media/i2c/gc5035.c
 new file mode 100644
-index 000000000..446759069
+index 000000000..3c9ecea6d
 --- /dev/null
 +++ b/drivers/media/i2c/gc5035.c
-@@ -0,0 +1,1975 @@
+@@ -0,0 +1,1976 @@
 +// SPDX-License-Identifier: GPL-2.0
 +// Copyright (c) 2020 Bitland Inc.
 +// Copyright 2020 Google LLC.
@@ -1296,6 +1296,7 @@ index 000000000..446759069
 +}
 +
 +static int gc5035_set_fmt(struct v4l2_subdev *sd,
++			  const struct v4l2_subdev_client_info *ci,
 +			  struct v4l2_subdev_state *sd_state,
 +			  struct v4l2_subdev_format *fmt)
 +{
@@ -1545,7 +1546,7 @@ index 000000000..446759069
 +		}
 +	};
 +
-+	gc5035_set_fmt(subdev, sd_state, &fmt);
++	gc5035_set_fmt(subdev, NULL, sd_state, &fmt);
 +
 +	return 0;
 +}

@@ -1,7 +1,7 @@
-From e826941b49c1dff0cefdb183ea1543295eaebd27 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: build <build@nord>
 Date: Wed, 2 Dec 2026 16:59:22 +0000
-Subject: [PATCH] pinctrl: qcom: lpass-lpi: add SM7250, fix the Nord's
+Subject: [PATCH 19/44] pinctrl: qcom: lpass-lpi: add SM7250, fix the Nord's
  SoundWire data pins
 
 SM7250 (lito) uses the SM8250 LPI block, but downstream lito-lpi.dtsi

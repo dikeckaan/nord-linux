@@ -1,7 +1,7 @@
-From 6eaf60e19b9d4ee4a143dae50899fbb340cf138f Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: nord-linux <ai@nord-linux.local>
 Date: Tue, 1 Dec 2026 12:44:37 +0000
-Subject: [PATCH 2/2] arm64: dts: qcom: sm7250: add IPA; avicii: enable it
+Subject: [PATCH 02/44] arm64: dts: qcom: sm7250: add IPA; avicii: enable it
 
 IPA v4.7 at the same addresses as SM6350; SMMU stream 0x520, smp2p
 entries in the modem's smp2p, IMEM slice for the modem tables. The GSI

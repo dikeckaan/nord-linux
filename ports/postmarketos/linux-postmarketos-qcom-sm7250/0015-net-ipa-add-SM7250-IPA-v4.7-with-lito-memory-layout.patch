@@ -1,7 +1,7 @@
-From 537ed8abda5c8cfbed4a5b96a8230a53c48c87d5 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: nord-linux <ai@nord-linux.local>
 Date: Tue, 1 Dec 2026 12:44:37 +0000
-Subject: [PATCH 1/2] net: ipa: add SM7250 (IPA v4.7 with lito memory layout)
+Subject: [PATCH 01/44] net: ipa: add SM7250 (IPA v4.7 with lito memory layout)
 
 SM7250 uses the IPA v4.7 core already supported for SM6350, but its
 modem firmware expects a 0x6800 byte SMEM filter-table item and the IPA

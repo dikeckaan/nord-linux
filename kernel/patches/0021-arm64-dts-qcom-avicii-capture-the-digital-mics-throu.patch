@@ -1,8 +1,8 @@
-From 72a0331c36297849562265b5613b844b729f0da4 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: build <build@nord>
 Date: Wed, 2 Dec 2026 17:13:10 +0000
-Subject: [PATCH] arm64: dts: qcom: avicii: capture the digital mics through
- the VA macro
+Subject: [PATCH 21/44] arm64: dts: qcom: avicii: capture the digital mics
+ through the VA macro
 
 On lito the DMIC clock generator is in the VA macro (downstream
 bolero_dmic_clk_enable() programs VA_TOP_CSR_DMICn_CTL even for TX macro

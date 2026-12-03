@@ -1,8 +1,8 @@
-From e532a8c0e974cb2a6f4f0287d60c275c2fb81bb5 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: build <build@nord>
 Date: Wed, 2 Dec 2026 07:03:22 +0000
-Subject: [PATCH] Bluetooth: qca: allow running without in-band sleep; avicii:
- use it
+Subject: [PATCH 12/44] Bluetooth: qca: allow running without in-band sleep;
+ avicii: use it
 
 btqca forces software in-band sleep and deep sleep on in every NVM it
 downloads. The OnePlus Nord's NVM (crnv32u.bin from its bluetooth
@@ -41,7 +41,7 @@ index 6d76f5ea9..190798b44 100644
  		vddxo-supply = <&vreg_l14a_1p8>;
  		vddrf-supply = <&vreg_l2c_1p3>;
 diff --git a/drivers/bluetooth/btqca.c b/drivers/bluetooth/btqca.c
-index 22b08ab05..aa64392cb 100644
+index 9f54e33e4..097a6f1bd 100644
 --- a/drivers/bluetooth/btqca.c
 +++ b/drivers/bluetooth/btqca.c
 @@ -421,9 +421,11 @@ static int qca_tlv_check_data(struct hci_dev *hdev,
@@ -57,8 +57,8 @@ index 22b08ab05..aa64392cb 100644
 +					tlv_nvm->data[0] |= 0x80;
  
  				/* UART Baud Rate */
- 				if (soc_type >= QCA_WCN3991)
-@@ -440,7 +442,8 @@ static int qca_tlv_check_data(struct hci_dev *hdev,
+ 				if (soc_type == QCA_WCN3950 ||
+@@ -441,7 +443,8 @@ static int qca_tlv_check_data(struct hci_dev *hdev,
  				/* Sleep enable mask
  				 * enabling deep sleep feature on controller.
  				 */
@@ -68,7 +68,7 @@ index 22b08ab05..aa64392cb 100644
  
  				break;
  			}
-@@ -748,9 +751,10 @@ static void qca_get_nvm_name_by_board(char *fwname, size_t max_size,
+@@ -749,9 +752,10 @@ static void qca_get_nvm_name_by_board(char *fwname, size_t max_size,
  
  int qca_uart_setup(struct hci_dev *hdev, uint8_t baudrate,
  		   enum qca_btsoc_type soc_type, struct qca_btsoc_version ver,
@@ -114,10 +114,10 @@ index 8f3c1b1c7..b5ef830dc 100644
  	return -EOPNOTSUPP;
  }
 diff --git a/drivers/bluetooth/hci_qca.c b/drivers/bluetooth/hci_qca.c
-index 7089e9b63..fbdbeb0a7 100644
+index 158f294c1..3102b4f1f 100644
 --- a/drivers/bluetooth/hci_qca.c
 +++ b/drivers/bluetooth/hci_qca.c
-@@ -184,7 +184,20 @@ struct qca_data {
+@@ -185,7 +185,20 @@ struct qca_data {
  	u64 rx_votes_off;
  	u64 votes_on;
  	u64 votes_off;
@@ -138,7 +138,7 @@ index 7089e9b63..fbdbeb0a7 100644
  
  enum qca_speed_type {
  	QCA_INIT_SPEED = 1,
-@@ -228,6 +241,7 @@ struct qca_serdev {
+@@ -229,6 +242,7 @@ struct qca_serdev {
  	u32 init_speed;
  	u32 oper_speed;
  	bool bdaddr_property_broken;
@@ -146,7 +146,7 @@ index 7089e9b63..fbdbeb0a7 100644
  	bool support_hfp_hw_offload;
  	const char *firmware_name[2];
  };
-@@ -620,6 +634,7 @@ static int qca_open(struct hci_uart *hu)
+@@ -621,6 +635,7 @@ static int qca_open(struct hci_uart *hu)
  
  	if (hu->serdev) {
  		qcadev = serdev_device_get_drvdata(hu->serdev);
@@ -154,7 +154,7 @@ index 7089e9b63..fbdbeb0a7 100644
  
  		switch (qcadev->btsoc_type) {
  		case QCA_WCN3950:
-@@ -1090,7 +1105,7 @@ static void qca_controller_memdump(struct work_struct *work)
+@@ -1095,7 +1110,7 @@ static void qca_controller_memdump(struct work_struct *work)
  				qca->qca_memdump = NULL;
  				qca->memdump_state = QCA_MEMDUMP_COLLECTED;
  				clear_and_wake_up_bit(QCA_MEMDUMP_COLLECTION, &qca->flags);
@@ -163,7 +163,7 @@ index 7089e9b63..fbdbeb0a7 100644
  				kfree_skb(skb);
  				mutex_unlock(&qca->hci_memdump_lock);
  				return;
-@@ -1111,7 +1126,7 @@ static void qca_controller_memdump(struct work_struct *work)
+@@ -1116,7 +1131,7 @@ static void qca_controller_memdump(struct work_struct *work)
  				qca->memdump_state = QCA_MEMDUMP_COLLECTED;
  				cancel_delayed_work(&qca->ctrl_memdump_timeout);
  				clear_and_wake_up_bit(QCA_MEMDUMP_COLLECTION, &qca->flags);
@@ -172,7 +172,7 @@ index 7089e9b63..fbdbeb0a7 100644
  				mutex_unlock(&qca->hci_memdump_lock);
  				return;
  			}
-@@ -1687,7 +1702,7 @@ static void qca_hw_error(struct hci_dev *hdev, u8 code)
+@@ -1697,7 +1712,7 @@ static void qca_hw_error(struct hci_dev *hdev, u8 code)
  		msleep(100);
  
  		clear_bit(QCA_SSR_TRIGGERED, &qca->flags);
@@ -181,7 +181,7 @@ index 7089e9b63..fbdbeb0a7 100644
  
  		qca->tx_ibs_state = HCI_IBS_TX_AWAKE;
  		qca->memdump_state = QCA_MEMDUMP_IDLE;
-@@ -2030,9 +2045,9 @@ static int qca_setup(struct hci_uart *hu)
+@@ -2064,9 +2079,9 @@ static int qca_setup(struct hci_uart *hu)
  
  	/* Setup patch / NVM configurations */
  	ret = qca_uart_setup(hdev, qca_baudrate, soc_type, ver,
@@ -193,7 +193,7 @@ index 7089e9b63..fbdbeb0a7 100644
  		qca_debugfs_init(hdev);
  		hu->hdev->hw_error = qca_hw_error;
  		hu->hdev->reset = qca_reset;
-@@ -2420,6 +2435,9 @@ static int qca_serdev_probe(struct serdev_device *serdev)
+@@ -2455,6 +2470,9 @@ static int qca_serdev_probe(struct serdev_device *serdev)
  	qcadev->bdaddr_property_broken = device_property_read_bool(&serdev->dev,
  			"qcom,local-bd-address-broken");
  
@@ -203,7 +203,7 @@ index 7089e9b63..fbdbeb0a7 100644
  	if (data)
  		qcadev->btsoc_type = data->soc_type;
  	else
-@@ -2666,7 +2684,7 @@ static int __maybe_unused qca_suspend(struct device *dev)
+@@ -2705,7 +2723,7 @@ static int __maybe_unused qca_suspend(struct device *dev)
  	/* if BT SoC is running with default firmware then it does not
  	 * support in-band sleep
  	 */

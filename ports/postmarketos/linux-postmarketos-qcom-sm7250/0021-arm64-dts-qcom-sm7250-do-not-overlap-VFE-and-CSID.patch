@@ -1,8 +1,8 @@
-From f2da0cc27419ba06ca2fef1581d3b7f01618a526 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: build <build@nord>
 Date: Tue, 1 Dec 2026 22:52:56 +0000
-Subject: [PATCH] arm64: dts: qcom: sm7250: do not overlap the VFE and CSID
- register ranges
+Subject: [PATCH 07/44] arm64: dts: qcom: sm7250: do not overlap the VFE and
+ CSID register ranges
 
 The VFE (IFE) 0 and 1 ranges were 0x5200 long, which runs into the CSID
 right after each of them (0xacb3000, 0xacba000), so camss fails to probe

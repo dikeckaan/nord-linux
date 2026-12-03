@@ -1,7 +1,8 @@
-From a1132b5c1cad2b55411e3490cced33bc2f41754f Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: build <build@nord>
 Date: Wed, 2 Dec 2026 08:58:37 +0000
-Subject: [PATCH] NFC: nxp-nci: activate the proprietary extensions after init
+Subject: [PATCH 13/44] NFC: nxp-nci: activate the proprietary extensions after
+ init
 
 NXP's stack sends the proprietary activation command (2F 02) after
 CORE_INIT. Without it the OnePlus Nord's PN553 accepts RF_DISCOVER but
@@ -11,7 +12,7 @@ never polls: CLK_REQ stays low and no tag is ever found.
  1 file changed, 33 insertions(+)
 
 diff --git a/drivers/nfc/nxp-nci/core.c b/drivers/nfc/nxp-nci/core.c
-index 448e5a4e7..bb9315d23 100644
+index 7e5b90e56..ef5b9cffd 100644
 --- a/drivers/nfc/nxp-nci/core.c
 +++ b/drivers/nfc/nxp-nci/core.c
 @@ -123,11 +123,44 @@ static const struct nci_driver_ops nxp_nci_core_ops[] = {

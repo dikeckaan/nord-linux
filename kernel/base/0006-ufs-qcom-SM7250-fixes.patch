@@ -1,17 +1,21 @@
-Subject: ufs: qcom: SM7250 fixes
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Thu, 3 Dec 2026 18:01:46 +0000
+Subject: [PATCH 06/14] ufs: qcom: SM7250 fixes
 
 Combined diff of the following commits (base v7.3-rc7):
 
   - scsi: ufs: qcom: support device reset via TLMM pinctrl states
   - ufs: qcom: limit SM7250 to 32-bit DMA; avicii: keep boot rails always-on
 
+Rebased on v7.4-rc5 from lazybrar/avicii-mainline 06-ufs.patch.
 ---
- drivers/ufs/host/ufs-qcom.c | 57 ++++++++++++++++++++++++++++++++++++++++++++++++++++-----
- drivers/ufs/host/ufs-qcom.h |  4 ++++
+ drivers/ufs/host/ufs-qcom.c | 57 +++++++++++++++++++++++++++++++++----
+ drivers/ufs/host/ufs-qcom.h |  4 +++
  2 files changed, 56 insertions(+), 5 deletions(-)
 
 diff --git a/drivers/ufs/host/ufs-qcom.c b/drivers/ufs/host/ufs-qcom.c
-index 954be9343..69d43848c 100644
+index a9ee9cd97..1de0e8036 100644
 --- a/drivers/ufs/host/ufs-qcom.c
 +++ b/drivers/ufs/host/ufs-qcom.c
 @@ -5,6 +5,7 @@
@@ -30,7 +34,7 @@ index 954be9343..69d43848c 100644
  #include <linux/platform_device.h>
  #include <linux/pm_domain.h>
  #include <linux/reset-controller.h>
-@@ -761,11 +763,16 @@ static void ufs_qcom_device_reset_ctrl(struct ufs_hba *hba, bool asserted)
+@@ -792,11 +794,16 @@ static void ufs_qcom_device_reset_ctrl(struct ufs_hba *hba, bool asserted)
  {
  	struct ufs_qcom_host *host = ufshcd_get_variant(hba);
  
@@ -50,7 +54,7 @@ index 954be9343..69d43848c 100644
  }
  
  static int ufs_qcom_suspend(struct ufs_hba *hba, enum ufs_pm_op pm_op,
-@@ -1622,6 +1629,20 @@ static int ufs_qcom_init(struct ufs_hba *hba)
+@@ -1653,6 +1660,20 @@ static int ufs_qcom_init(struct ufs_hba *hba)
  		goto out_variant_clear;
  	}
  
@@ -71,7 +75,7 @@ index 954be9343..69d43848c 100644
  	ufs_qcom_get_controller_revision(hba, &host->hw_ver.major,
  		&host->hw_ver.minor, &host->hw_ver.step);
  
-@@ -2236,8 +2257,9 @@ static int ufs_qcom_device_reset(struct ufs_hba *hba)
+@@ -2267,8 +2288,9 @@ static int ufs_qcom_device_reset(struct ufs_hba *hba)
  {
  	struct ufs_qcom_host *host = ufshcd_get_variant(hba);
  
@@ -83,7 +87,7 @@ index 954be9343..69d43848c 100644
  		return -EOPNOTSUPP;
  
  	/*
-@@ -2916,8 +2938,28 @@ static int ufs_qcom_tx_eqtr_notify(struct ufs_hba *hba,
+@@ -2953,8 +2975,28 @@ static int ufs_qcom_tx_eqtr_notify(struct ufs_hba *hba,
   * The variant operations configure the necessary controller and PHY
   * handshake during initialization.
   */
@@ -112,7 +116,7 @@ index 954be9343..69d43848c 100644
  	.init                   = ufs_qcom_init,
  	.exit                   = ufs_qcom_exit,
  	.get_ufs_hci_version	= ufs_qcom_get_ufs_hci_version,
-@@ -3006,12 +3048,17 @@ static const struct ufs_qcom_drvdata ufs_qcom_sm8550_drvdata = {
+@@ -3052,6 +3094,10 @@ static const struct ufs_qcom_drvdata ufs_qcom_sm8550_drvdata = {
  	.no_phy_retention = true,
  };
  
@@ -123,18 +127,19 @@ index 954be9343..69d43848c 100644
  static const struct ufs_qcom_drvdata ufs_qcom_sa8255p_drvdata = {
  	.vops = &ufs_hba_qcom_sa8255p_vops
  };
- 
+@@ -3059,6 +3105,7 @@ static const struct ufs_qcom_drvdata ufs_qcom_sa8255p_drvdata = {
  static const struct of_device_id ufs_qcom_of_match[] __maybe_unused = {
  	{ .compatible = "qcom,ufshc" },
+ 	{ .compatible = "qcom,milos-ufshc", .data = &ufs_qcom_milos_drvdata },
 +	{ .compatible = "qcom,sm7250-ufshc", .data = &ufs_qcom_sm7250_drvdata },
  	{ .compatible = "qcom,sm8550-ufshc", .data = &ufs_qcom_sm8550_drvdata },
  	{ .compatible = "qcom,sm8650-ufshc", .data = &ufs_qcom_sm8550_drvdata },
  	{ .compatible = "qcom,sa8255p-ufshc", .data = &ufs_qcom_sa8255p_drvdata },
 diff --git a/drivers/ufs/host/ufs-qcom.h b/drivers/ufs/host/ufs-qcom.h
-index a5ad5ce44..83de4dee3 100644
+index d2647695a..031f89a20 100644
 --- a/drivers/ufs/host/ufs-qcom.h
 +++ b/drivers/ufs/host/ufs-qcom.h
-@@ -354,6 +354,9 @@ struct ufs_qcom_host {
+@@ -356,6 +356,9 @@ struct ufs_qcom_host {
  	struct reset_controller_dev rcdev;
  
  	struct gpio_desc *device_reset;
@@ -144,7 +149,7 @@ index a5ad5ce44..83de4dee3 100644
  
  	struct ufs_host_params host_params;
  	u32 phy_gear;
-@@ -367,6 +370,7 @@ struct ufs_qcom_host {
+@@ -370,6 +373,7 @@ struct ufs_qcom_host {
  struct ufs_qcom_drvdata {
  	enum ufshcd_quirks quirks;
  	bool no_phy_retention;
@@ -152,3 +157,6 @@ index a5ad5ce44..83de4dee3 100644
  	const struct ufs_hba_variant_ops *vops;
  };
  
+-- 
+2.53.0
+

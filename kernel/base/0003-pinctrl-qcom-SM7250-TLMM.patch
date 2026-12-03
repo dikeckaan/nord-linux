@@ -1,20 +1,25 @@
-Subject: pinctrl: qcom: SM7250 TLMM
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Thu, 3 Dec 2026 18:01:45 +0000
+Subject: [PATCH 03/14] pinctrl: qcom: SM7250 TLMM
 
 Combined diff of the following commits (base v7.3-rc7):
 
   - pinctrl: qcom: add SM7250 TLMM driver
 
+Rebased on v7.4-rc5 from lazybrar/avicii-mainline 03-pinctrl.patch.
 ---
  drivers/pinctrl/qcom/Kconfig.msm      |    9 +
  drivers/pinctrl/qcom/Makefile         |    1 +
- drivers/pinctrl/qcom/pinctrl-sm7250.c | 1731 +++++++++++++++++++++++++++++++++++++++++++++++++++++
+ drivers/pinctrl/qcom/pinctrl-sm7250.c | 1731 +++++++++++++++++++++++++
  3 files changed, 1741 insertions(+)
+ create mode 100644 drivers/pinctrl/qcom/pinctrl-sm7250.c
 
 diff --git a/drivers/pinctrl/qcom/Kconfig.msm b/drivers/pinctrl/qcom/Kconfig.msm
-index 42875457b..5f00de426 100644
+index e45c701db..9591c34b0 100644
 --- a/drivers/pinctrl/qcom/Kconfig.msm
 +++ b/drivers/pinctrl/qcom/Kconfig.msm
-@@ -507,6 +507,15 @@ config PINCTRL_SM7150
+@@ -526,6 +526,15 @@ config PINCTRL_SM7150
  	 Qualcomm Technologies Inc TLMM block found on the Qualcomm
  	 Technologies Inc SM7150 platform.
  
@@ -31,10 +36,10 @@ index 42875457b..5f00de426 100644
  	tristate "Qualcomm Milos pin controller driver"
  	depends on ARM64 || COMPILE_TEST
 diff --git a/drivers/pinctrl/qcom/Makefile b/drivers/pinctrl/qcom/Makefile
-index 43ecd246a..ef8d12978 100644
+index a3daca77a..311e0030c 100644
 --- a/drivers/pinctrl/qcom/Makefile
 +++ b/drivers/pinctrl/qcom/Makefile
-@@ -70,6 +70,7 @@ obj-$(CONFIG_PINCTRL_SM6350) += pinctrl-sm6350.o
+@@ -73,6 +73,7 @@ obj-$(CONFIG_PINCTRL_SM6350) += pinctrl-sm6350.o
  obj-$(CONFIG_PINCTRL_SM6350_LPASS_LPI) += pinctrl-sm6350-lpass-lpi.o
  obj-$(CONFIG_PINCTRL_SM6375) += pinctrl-sm6375.o
  obj-$(CONFIG_PINCTRL_SM7150) += pinctrl-sm7150.o
@@ -1779,3 +1784,6 @@ index 000000000..c1711ec6a
 +
 +MODULE_DESCRIPTION("Qualcomm SM7250 TLMM driver");
 +MODULE_LICENSE("GPL");
+-- 
+2.53.0
+

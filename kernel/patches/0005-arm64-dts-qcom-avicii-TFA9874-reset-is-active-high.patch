@@ -1,8 +1,8 @@
-From 5e1f50607e037147ed8d612404d557710bd5063d Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: build <build@nord>
 Date: Tue, 1 Dec 2026 20:55:34 +0000
-Subject: [PATCH] arm64: dts: qcom: sm7250-oneplus-avicii: TFA9874 reset is
- active high
+Subject: [PATCH 05/44] arm64: dts: qcom: sm7250-oneplus-avicii: TFA9874 reset
+ is active high
 
 The amplifier is held in reset while its RST pin is high (the downstream
 device tree describes GPIO 125 as active high). Described as active low,

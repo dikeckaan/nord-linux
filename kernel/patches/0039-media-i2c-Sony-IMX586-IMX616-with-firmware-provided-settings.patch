@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: build <build@nord>
 Date: Thu, 3 Dec 2026 13:09:31 +0000
-Subject: [PATCH] media: i2c: Sony IMX586/IMX616 with firmware-provided
+Subject: [PATCH 37/44] media: i2c: Sony IMX586/IMX616 with firmware-provided
  settings
 
 The OnePlus Nord's main (IMX586, C-PHY) and front (IMX616, D-PHY)
@@ -16,12 +16,12 @@ probe is deferred until it is made.
 ---
  drivers/media/i2c/Kconfig          |  12 +
  drivers/media/i2c/Makefile         |   1 +
- drivers/media/i2c/sony-fw-sensor.c | 794 +++++++++++++++++++++++++++++
- 3 files changed, 807 insertions(+)
+ drivers/media/i2c/sony-fw-sensor.c | 798 +++++++++++++++++++++++++++++
+ 3 files changed, 811 insertions(+)
  create mode 100644 drivers/media/i2c/sony-fw-sensor.c
 
 diff --git a/drivers/media/i2c/Kconfig b/drivers/media/i2c/Kconfig
-index 5c52007f9..2da96c44c 100644
+index 11c302525..d5cdc2c48 100644
 --- a/drivers/media/i2c/Kconfig
 +++ b/drivers/media/i2c/Kconfig
 @@ -119,6 +119,18 @@ config VIDEO_HI556
@@ -44,11 +44,11 @@ index 5c52007f9..2da96c44c 100644
  	tristate "Hynix Hi-846 sensor support"
  	help
 diff --git a/drivers/media/i2c/Makefile b/drivers/media/i2c/Makefile
-index d04bd5724..42eb49322 100644
+index 59e31af45..43d723a08 100644
 --- a/drivers/media/i2c/Makefile
 +++ b/drivers/media/i2c/Makefile
-@@ -135,6 +135,7 @@ obj-$(CONFIG_VIDEO_S5K6A3) += s5k6a3.o
- obj-$(CONFIG_VIDEO_S5KJN1) += s5kjn1.o
+@@ -140,6 +140,7 @@ obj-$(CONFIG_VIDEO_S5KJN1) += s5kjn1.o
+ obj-$(CONFIG_VIDEO_S5KJN5) += s5kjn5.o
  obj-$(CONFIG_VIDEO_SAA6588) += saa6588.o
  obj-$(CONFIG_VIDEO_SAA6752HS) += saa6752hs.o
 +obj-$(CONFIG_VIDEO_SONY_FW_SENSOR) += sony-fw-sensor.o
@@ -57,10 +57,10 @@ index d04bd5724..42eb49322 100644
  obj-$(CONFIG_VIDEO_SAA7127) += saa7127.o
 diff --git a/drivers/media/i2c/sony-fw-sensor.c b/drivers/media/i2c/sony-fw-sensor.c
 new file mode 100644
-index 000000000..7a7551589
+index 000000000..97469d674
 --- /dev/null
 +++ b/drivers/media/i2c/sony-fw-sensor.c
-@@ -0,0 +1,794 @@
+@@ -0,0 +1,798 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Sony IMX586 / IMX616 image sensors (quad Bayer, SMIA-style registers), as
@@ -503,7 +503,9 @@ index 000000000..7a7551589
 +	fmt->xfer_func = V4L2_XFER_FUNC_NONE;
 +}
 +
-+static int sfs_set_pad_format(struct v4l2_subdev *sd, struct v4l2_subdev_state *state,
++static int sfs_set_pad_format(struct v4l2_subdev *sd,
++			      const struct v4l2_subdev_client_info *ci,
++			      struct v4l2_subdev_state *state,
 +			      struct v4l2_subdev_format *fmt)
 +{
 +	struct sfs *sfs = to_sfs(sd);
@@ -561,7 +563,9 @@ index 000000000..7a7551589
 +	return -EINVAL;
 +}
 +
-+static int sfs_get_selection(struct v4l2_subdev *sd, struct v4l2_subdev_state *state,
++static int sfs_get_selection(struct v4l2_subdev *sd,
++			     const struct v4l2_subdev_client_info *ci,
++			     struct v4l2_subdev_state *state,
 +			     struct v4l2_subdev_selection *sel)
 +{
 +	struct sfs *sfs = to_sfs(sd);
@@ -589,7 +593,7 @@ index 000000000..7a7551589
 +			    .height = sfs->modes[0].height },
 +	};
 +
-+	return sfs_set_pad_format(sd, state, &fmt);
++	return sfs_set_pad_format(sd, NULL, state, &fmt);
 +}
 +
 +static const struct v4l2_subdev_video_ops sfs_video_ops = {

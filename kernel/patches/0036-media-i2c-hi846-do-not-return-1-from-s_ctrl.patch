@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: build <build@nord>
 Date: Thu, 3 Dec 2026 08:56:43 +0000
-Subject: [PATCH] media: i2c: hi846: do not return 1 from s_ctrl
+Subject: [PATCH 34/44] media: i2c: hi846: do not return 1 from s_ctrl
 
 hi846_set_ctrl() keeps the 1 that pm_runtime_get_if_in_use() returns
 when the sensor is powered, and the exposure and vblank cases only
@@ -17,7 +17,7 @@ after the runtime PM check.
  1 file changed, 6 insertions(+)
 
 diff --git a/drivers/media/i2c/hi846.c b/drivers/media/i2c/hi846.c
-index bc0049588..30ac358b4 100644
+index 2d298c50c..37a53f37c 100644
 --- a/drivers/media/i2c/hi846.c
 +++ b/drivers/media/i2c/hi846.c
 @@ -1390,6 +1390,12 @@ static int hi846_set_ctrl(struct v4l2_ctrl *ctrl)

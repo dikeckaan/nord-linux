@@ -1,7 +1,8 @@
-From 4742f3728b04b29e71f51acd70067129dd6d78d8 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: build <build@nord>
 Date: Wed, 2 Dec 2026 12:10:53 +0000
-Subject: [PATCH] wifi: ath10k: make the firmware idle power save configurable
+Subject: [PATCH 16/44] wifi: ath10k: make the firmware idle power save
+ configurable
 
 Add ath10k_core.idle_ps (default on, as before). On WCN3990 the idle
 power save delays frames to and from an otherwise idle station by up to

@@ -1,8 +1,8 @@
-From cd776e63f29398a6b8310a1d8abfbb37d824989f Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: build <build@nord>
 Date: Tue, 1 Dec 2026 22:54:14 +0000
-Subject: [PATCH] arm64: dts: qcom: sm7250-oneplus-avicii: the Bluetooth chip
- is a WCN3991
+Subject: [PATCH 08/44] arm64: dts: qcom: sm7250-oneplus-avicii: the Bluetooth
+ chip is a WCN3991
 
 The Nord ships the WCN3991 (Cherokee 3.2) firmware (crbtfw32.tlv,
 crnv32.bin) in its bluetooth partition. The WCN3991 answers the

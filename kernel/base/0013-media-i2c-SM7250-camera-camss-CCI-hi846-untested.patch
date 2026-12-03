@@ -1,4 +1,7 @@
-Subject: media/i2c: SM7250 camera: camss, CCI, hi846 (untested)
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Thu, 3 Dec 2026 18:01:50 +0000
+Subject: [PATCH 13/14] media/i2c: SM7250 camera: camss, CCI, hi846 (untested)
 
 Combined diff of the following commits (base v7.3-rc7):
 
@@ -9,21 +12,22 @@ Combined diff of the following commits (base v7.3-rc7):
   - i2c: qcom-cci: Add SM7250 compatible
   - media: qcom: camss: Add SM7250 support
 
+Rebased on v7.4-rc5 from lazybrar/avicii-mainline 13-media.patch.
 ---
- drivers/i2c/busses/i2c-qcom-cci.c                        |   1 +
- drivers/media/platform/qcom/camss/camss-csiphy-3ph-1-0.c | 102 +++++++++++++++++
- drivers/media/platform/qcom/camss/camss-vfe.c            |   2 +
- drivers/media/platform/qcom/camss/camss.c                | 205 +++++++++++++++++++++++++++++++++++
- drivers/media/platform/qcom/camss/camss.h                |   1 +
- drivers/media/platform/qcom/venus/core.c                 |  61 ++++++++++-
- drivers/media/platform/qcom/venus/hfi_venus.c            |   5 +
+ drivers/i2c/busses/i2c-qcom-cci.c             |   1 +
+ .../qcom/camss/camss-csiphy-3ph-1-0.c         | 102 +++++++++
+ drivers/media/platform/qcom/camss/camss-vfe.c |   2 +
+ drivers/media/platform/qcom/camss/camss.c     | 205 ++++++++++++++++++
+ drivers/media/platform/qcom/camss/camss.h     |   1 +
+ drivers/media/platform/qcom/venus/core.c      |  61 +++++-
+ drivers/media/platform/qcom/venus/hfi_venus.c |   5 +
  7 files changed, 375 insertions(+), 2 deletions(-)
 
 diff --git a/drivers/i2c/busses/i2c-qcom-cci.c b/drivers/i2c/busses/i2c-qcom-cci.c
-index 873e901a2..7ba4e85ab 100644
+index 476526b09..71b7b31af 100644
 --- a/drivers/i2c/busses/i2c-qcom-cci.c
 +++ b/drivers/i2c/busses/i2c-qcom-cci.c
-@@ -813,6 +813,7 @@ static const struct of_device_id cci_dt_match[] = {
+@@ -867,6 +867,7 @@ static const struct of_device_id cci_dt_match[] = {
  	 */
  	{ .compatible = "qcom,msm8916-cci", .data = &cci_v1_data},
  	{ .compatible = "qcom,sdm845-cci", .data = &cci_v2_data},
@@ -32,7 +36,7 @@ index 873e901a2..7ba4e85ab 100644
  	{ .compatible = "qcom,sm8450-cci", .data = &cci_v2_data},
  	{}
 diff --git a/drivers/media/platform/qcom/camss/camss-csiphy-3ph-1-0.c b/drivers/media/platform/qcom/camss/camss-csiphy-3ph-1-0.c
-index dac8d2ecf..85836595a 100644
+index 638f77263..19696a001 100644
 --- a/drivers/media/platform/qcom/camss/camss-csiphy-3ph-1-0.c
 +++ b/drivers/media/platform/qcom/camss/camss-csiphy-3ph-1-0.c
 @@ -294,6 +294,103 @@ csiphy_lane_regs lane_regs_sc8280xp[] = {
@@ -159,7 +163,7 @@ index dac8d2ecf..85836595a 100644
  	case CAMSS_8250:
  		regs->lane_regs = &lane_regs_sm8250[0];
 diff --git a/drivers/media/platform/qcom/camss/camss-vfe.c b/drivers/media/platform/qcom/camss/camss-vfe.c
-index 319d19158..0c751f233 100644
+index ad09593f5..e291da865 100644
 --- a/drivers/media/platform/qcom/camss/camss-vfe.c
 +++ b/drivers/media/platform/qcom/camss/camss-vfe.c
 @@ -344,6 +344,7 @@ static u32 vfe_src_pad_code(struct vfe_line *line, u32 sink_code,
@@ -170,7 +174,7 @@ index 319d19158..0c751f233 100644
  	case CAMSS_7280:
  	case CAMSS_8x96:
  	case CAMSS_8250:
-@@ -2005,6 +2006,7 @@ static int vfe_bpl_align_rdi(struct vfe_device *vfe)
+@@ -2002,6 +2003,7 @@ static int vfe_bpl_align_rdi(struct vfe_device *vfe)
  	switch (vfe->camss->res->version) {
  	case CAMSS_6150:
  	case CAMSS_6350:
@@ -179,10 +183,10 @@ index 319d19158..0c751f233 100644
  	case CAMSS_8250:
  	case CAMSS_8280XP:
 diff --git a/drivers/media/platform/qcom/camss/camss.c b/drivers/media/platform/qcom/camss/camss.c
-index 2123f6388..892674e1a 100644
+index f8e5cf9f3..9e5fd3c07 100644
 --- a/drivers/media/platform/qcom/camss/camss.c
 +++ b/drivers/media/platform/qcom/camss/camss.c
-@@ -1950,6 +1950,197 @@ static const struct resources_icc icc_res_sm6350[] = {
+@@ -1940,6 +1940,197 @@ static const struct resources_icc icc_res_sm6350[] = {
  	},
  };
  
@@ -380,7 +384,7 @@ index 2123f6388..892674e1a 100644
  static const struct camss_subdev_resources csiphy_res_8250[] = {
  	/* CSIPHY0 */
  	{
-@@ -5655,6 +5846,19 @@ static const struct camss_resources sm6350_resources = {
+@@ -5721,6 +5912,19 @@ static const struct camss_resources sm6350_resources = {
  	.vfe_num = ARRAY_SIZE(vfe_res_sm6350),
  };
  
@@ -400,7 +404,7 @@ index 2123f6388..892674e1a 100644
  static const struct camss_resources sm8250_resources = {
  	.version = CAMSS_8250,
  	.pd_name = "top",
-@@ -5754,6 +5958,7 @@ static const struct of_device_id camss_dt_match[] = {
+@@ -5820,6 +6024,7 @@ static const struct of_device_id camss_dt_match[] = {
  	{ .compatible = "qcom,sdm845-camss", .data = &sdm845_resources },
  	{ .compatible = "qcom,sm6150-camss", .data = &sm6150_resources },
  	{ .compatible = "qcom,sm6350-camss", .data = &sm6350_resources },
@@ -409,7 +413,7 @@ index 2123f6388..892674e1a 100644
  	{ .compatible = "qcom,sm8550-camss", .data = &sm8550_resources },
  	{ .compatible = "qcom,sm8650-camss", .data = &sm8650_resources },
 diff --git a/drivers/media/platform/qcom/camss/camss.h b/drivers/media/platform/qcom/camss/camss.h
-index 93d691c8a..ab3fdf2df 100644
+index 7dc2fd9f0..7204d2dc0 100644
 --- a/drivers/media/platform/qcom/camss/camss.h
 +++ b/drivers/media/platform/qcom/camss/camss.h
 @@ -84,6 +84,7 @@ enum camss_version {
@@ -421,12 +425,12 @@ index 93d691c8a..ab3fdf2df 100644
  	CAMSS_8x16,
  	CAMSS_8x39,
 diff --git a/drivers/media/platform/qcom/venus/core.c b/drivers/media/platform/qcom/venus/core.c
-index 243e342b0..5edba041b 100644
+index ad10d9746..2d2b7826e 100644
 --- a/drivers/media/platform/qcom/venus/core.c
 +++ b/drivers/media/platform/qcom/venus/core.c
-@@ -377,6 +377,19 @@ static int venus_add_dynamic_nodes(struct venus_core *core)
- static void venus_remove_dynamic_nodes(struct venus_core *core) {}
- #endif
+@@ -428,6 +428,19 @@ static int venus_reserve_iova_region(struct device *dev, struct dma_iova_state *
+ 	return ret;
+ }
  
 +/*
 + * The interconnect paths are only used for bandwidth votes. Allow platforms
@@ -444,7 +448,7 @@ index 243e342b0..5edba041b 100644
  static int venus_probe(struct platform_device *pdev)
  {
  	struct device *dev = &pdev->dev;
-@@ -393,11 +406,11 @@ static int venus_probe(struct platform_device *pdev)
+@@ -444,11 +457,11 @@ static int venus_probe(struct platform_device *pdev)
  	if (IS_ERR(core->base))
  		return PTR_ERR(core->base);
  
@@ -458,7 +462,7 @@ index 243e342b0..5edba041b 100644
  	if (IS_ERR(core->cpucfg_path))
  		return PTR_ERR(core->cpucfg_path);
  
-@@ -995,6 +1008,49 @@ static const struct venus_resources sc7180_res = {
+@@ -1055,6 +1068,49 @@ static const struct venus_resources sc7180_res = {
  	.enc_nodename = "video-encoder",
  };
  
@@ -508,9 +512,9 @@ index 243e342b0..5edba041b 100644
  #if (!IS_ENABLED(CONFIG_VIDEO_QCOM_IRIS))
  static const struct freq_tbl sm8250_freq_table[] = {
  	{ 0, 444000000 },
-@@ -1177,6 +1233,7 @@ static const struct of_device_id venus_dt_match[] = {
- 	{ .compatible = "qcom,msm8998-venus", .data = &msm8998_res, },
+@@ -1239,6 +1295,7 @@ static const struct of_device_id venus_dt_match[] = {
  	{ .compatible = "qcom,qcm2290-venus", .data = &qcm2290_res, },
+ #endif
  	{ .compatible = "qcom,sc7180-venus", .data = &sc7180_res, },
 +	{ .compatible = "qcom,sm7250-venus", .data = &sm7250_res, },
  	{ .compatible = "qcom,sdm660-venus", .data = &sdm660_res, },
@@ -532,3 +536,6 @@ index bd82066bb..06a0ed551 100644
  	} else {
  		mask_val = WRAPPER_INTR_MASK_A2HVCODEC_MASK;
  	}
+-- 
+2.53.0
+

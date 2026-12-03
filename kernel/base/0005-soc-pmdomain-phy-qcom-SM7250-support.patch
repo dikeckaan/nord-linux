@@ -1,4 +1,7 @@
-Subject: soc/pmdomain/phy: qcom: SM7250 support
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Thu, 3 Dec 2026 18:01:46 +0000
+Subject: [PATCH 05/14] soc/pmdomain/phy: qcom: SM7250 support
 
 Combined diff of the following commits (base v7.3-rc7):
 
@@ -11,16 +14,16 @@ Combined diff of the following commits (base v7.3-rc7):
   - HACK: debug PAS load
   - Revert "HACK: debug PAS load"
 
+Rebased on v7.4-rc5 from lazybrar/avicii-mainline 05-soc-pm.patch.
 ---
- drivers/phy/qualcomm/phy-qcom-qmp-ufs.c | 109 ++++++++++++++++++++++++++++++++++++++++++++++++++++
- drivers/pmdomain/qcom/rpmhpd.c          |  20 ++++++++++
+ drivers/phy/qualcomm/phy-qcom-qmp-ufs.c | 109 ++++++++++++++++++++++++
+ drivers/pmdomain/qcom/rpmhpd.c          |   1 +
  drivers/soc/qcom/qcom_pd_mapper.c       |   1 +
- drivers/soc/qcom/socinfo.c              |   1 +
  drivers/soc/qcom/ubwc_config.c          |   1 +
- 5 files changed, 132 insertions(+)
+ 4 files changed, 112 insertions(+)
 
 diff --git a/drivers/phy/qualcomm/phy-qcom-qmp-ufs.c b/drivers/phy/qualcomm/phy-qcom-qmp-ufs.c
-index d4aca22c1..ebb1e03b4 100644
+index 969379792..1e57655e4 100644
 --- a/drivers/phy/qualcomm/phy-qcom-qmp-ufs.c
 +++ b/drivers/phy/qualcomm/phy-qcom-qmp-ufs.c
 @@ -672,6 +672,87 @@ static const struct qmp_phy_init_tbl sm8250_ufsphy_hs_g4_rx[] = {
@@ -111,7 +114,7 @@ index d4aca22c1..ebb1e03b4 100644
  static const struct qmp_phy_init_tbl sm8350_ufsphy_serdes[] = {
  	QMP_PHY_INIT_CFG(QSERDES_V5_COM_SYSCLK_EN_SEL, 0xd9),
  	QMP_PHY_INIT_CFG(QSERDES_V5_COM_HSCLK_SEL, 0x11),
-@@ -1580,6 +1661,31 @@ static const struct qmp_phy_cfg sm7150_ufsphy_cfg = {
+@@ -1556,6 +1637,31 @@ static const struct qmp_phy_cfg sm7150_ufsphy_cfg = {
  	.no_pcs_sw_reset	= true,
  };
  
@@ -143,7 +146,7 @@ index d4aca22c1..ebb1e03b4 100644
  static const struct qmp_phy_cfg sm8150_ufsphy_cfg = {
  	.lanes			= 2,
  
-@@ -2436,6 +2542,9 @@ static const struct of_device_id qmp_ufs_of_match_table[] = {
+@@ -2411,6 +2517,9 @@ static const struct of_device_id qmp_ufs_of_match_table[] = {
  	}, {
  		.compatible = "qcom,sm7150-qmp-ufs-phy",
  		.data = &sm7150_ufsphy_cfg,
@@ -154,43 +157,17 @@ index d4aca22c1..ebb1e03b4 100644
  		.compatible = "qcom,sm8150-qmp-ufs-phy",
  		.data = &sm8150_ufsphy_cfg,
 diff --git a/drivers/pmdomain/qcom/rpmhpd.c b/drivers/pmdomain/qcom/rpmhpd.c
-index 907432759..4a071a18d 100644
+index 919efa34e..b2dc4a1eb 100644
 --- a/drivers/pmdomain/qcom/rpmhpd.c
 +++ b/drivers/pmdomain/qcom/rpmhpd.c
-@@ -486,6 +486,25 @@ static const struct rpmhpd_desc sm7150_desc = {
- 	.num_pds = ARRAY_SIZE(sm7150_rpmhpds),
+@@ -503,6 +503,7 @@ static struct rpmhpd *sm7250_rpmhpds[] = {
+ 	[RPMHPD_MSS] = &mss,
+ 	[RPMHPD_MX] = &mx,
+ 	[RPMHPD_MX_AO] = &mx_ao,
++	[RPMHPD_QPHY] = &qphy,
  };
  
-+/* SM7250 RPMH powerdomains */
-+static struct rpmhpd *sm7250_rpmhpds[] = {
-+	[RPMHPD_CX] = &cx_w_mx_parent,
-+	[RPMHPD_CX_AO] = &cx_ao_w_mx_parent,
-+	[RPMHPD_EBI] = &ebi,
-+	[RPMHPD_GFX] = &gfx,
-+	[RPMHPD_LCX] = &lcx,
-+	[RPMHPD_LMX] = &lmx,
-+	[RPMHPD_MSS] = &mss,
-+	[RPMHPD_MX] = &mx,
-+	[RPMHPD_MX_AO] = &mx_ao,
-+	[RPMHPD_QPHY] = &qphy,
-+};
-+
-+static const struct rpmhpd_desc sm7250_desc = {
-+	.rpmhpds = sm7250_rpmhpds,
-+	.num_pds = ARRAY_SIZE(sm7250_rpmhpds),
-+};
-+
- /* SM8150 RPMH powerdomains */
- static struct rpmhpd *sm8150_rpmhpds[] = {
- 	[SM8150_CX] = &cx_w_mx_parent,
-@@ -906,6 +925,7 @@ static const struct of_device_id rpmhpd_match_table[] = {
- 	{ .compatible = "qcom,sm4450-rpmhpd", .data = &sm4450_desc },
- 	{ .compatible = "qcom,sm6350-rpmhpd", .data = &sm6350_desc },
- 	{ .compatible = "qcom,sm7150-rpmhpd", .data = &sm7150_desc },
-+	{ .compatible = "qcom,sm7250-rpmhpd", .data = &sm7250_desc },
- 	{ .compatible = "qcom,sm8150-rpmhpd", .data = &sm8150_desc },
- 	{ .compatible = "qcom,sm8250-rpmhpd", .data = &sm8250_desc },
- 	{ .compatible = "qcom,sm8350-rpmhpd", .data = &sm8350_desc },
+ static const struct rpmhpd_desc sm7250_desc = {
 diff --git a/drivers/soc/qcom/qcom_pd_mapper.c b/drivers/soc/qcom/qcom_pd_mapper.c
 index 64ca99d7f..a3c2e8068 100644
 --- a/drivers/soc/qcom/qcom_pd_mapper.c
@@ -203,23 +180,11 @@ index 64ca99d7f..a3c2e8068 100644
  	{ .compatible = "qcom,sm7225", .data = sm6350_domains, },
  	{ .compatible = "qcom,sm7325", .data = sc7280_domains, },
  	{ .compatible = "qcom,sm8150", .data = sm8150_domains, },
-diff --git a/drivers/soc/qcom/socinfo.c b/drivers/soc/qcom/socinfo.c
-index 1836e226a..63ee5cd56 100644
---- a/drivers/soc/qcom/socinfo.c
-+++ b/drivers/soc/qcom/socinfo.c
-@@ -450,6 +450,7 @@ static const struct soc_id soc_id[] = {
- 	{ qcom_board_id(IPQ8172) },
- 	{ qcom_board_id(IPQ8173) },
- 	{ qcom_board_id(IPQ8174) },
-+	{ qcom_board_id(SM7250) },
- 	{ qcom_board_id(IPQ6018) },
- 	{ qcom_board_id(IPQ6028) },
- 	{ qcom_board_id(SDM429W) },
 diff --git a/drivers/soc/qcom/ubwc_config.c b/drivers/soc/qcom/ubwc_config.c
-index 23901a4c5..032a91e97 100644
+index a4d8769f8..4d88f10ea 100644
 --- a/drivers/soc/qcom/ubwc_config.c
 +++ b/drivers/soc/qcom/ubwc_config.c
-@@ -156,6 +156,7 @@ static const struct of_device_id qcom_ubwc_configs[] __maybe_unused = {
+@@ -168,6 +168,7 @@ static const struct of_device_id qcom_ubwc_configs[] __maybe_unused = {
  	{ .compatible = "qcom,sm7125", .data = &ubwc_2_0_hbb14, },
  	{ .compatible = "qcom,sm7150", .data = &ubwc_2_0_hbb14, },
  	{ .compatible = "qcom,sm7225", .data = &ubwc_2_0_hbb14, },
@@ -227,3 +192,6 @@ index 23901a4c5..032a91e97 100644
  	{ .compatible = "qcom,sm7325", .data = &ubwc_3_1_hbb14, },
  	{ .compatible = "qcom,sm8150", .data = &ubwc_3_0_hbb15, },
  	{ .compatible = "qcom,sm8250", .data = &ubwc_4_0_hbb16, },
+-- 
+2.53.0
+

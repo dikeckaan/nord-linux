@@ -1,7 +1,8 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: build <build@nord>
 Date: Thu, 3 Dec 2026 08:07:02 +0000
-Subject: [PATCH] pinctrl: qcom: sm7250: claim eGPIO pins when muxing them
+Subject: [PATCH 31/44] pinctrl: qcom: sm7250: claim eGPIO pins when muxing
+ them
 
 The PM8008 camera PMIC never answered on I2C (-ENXIO at 0x08/0x09): its
 reset line, gpio144, read back low while the TLMM drove it high. Its

@@ -1,8 +1,8 @@
-From 057d9d96557f74bb446520c17c43b799655e5d45 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: build <build@nord>
 Date: Wed, 2 Dec 2026 11:23:15 +0000
-Subject: [PATCH] wifi: ath10k: don't crash in coredump_destroy with coredump
- disabled
+Subject: [PATCH 14/44] wifi: ath10k: don't crash in coredump_destroy with
+ coredump disabled
 
 With coredump_mask=0, ath10k_coredump_create() leaves fw_crash_data
 NULL, but ath10k_coredump_destroy() dereferences it. On the OnePlus Nord

@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: build <build@nord>
 Date: Thu, 3 Dec 2026 11:28:58 +0000
-Subject: [PATCH] arm64: dts: qcom: sm7250-oneplus-avicii: front camera
+Subject: [PATCH 36/44] arm64: dts: qcom: sm7250-oneplus-avicii: front camera
  (IMX616)
 
 The front IMX616 answers at 0x10 on cci0 master 1, next to the rear

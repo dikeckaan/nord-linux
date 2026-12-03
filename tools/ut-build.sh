@@ -14,7 +14,8 @@ set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 apt-get -qq update >/dev/null; apt-get -qq install -y rsync e2fsprogs fdisk util-linux xz-utils zstd python3 >/dev/null
 # the root filesystem is the biggest Linux partition of the MBR
-xz -dc /c/ubuntu-touch-pdk-img-arm64.raw.xz | head -c 512 > /w/mbr
+# head and dd stop reading early: xz then dies of SIGPIPE, which is expected
+(xz -dc /c/ubuntu-touch-pdk-img-arm64.raw.xz 2>/dev/null || true) | head -c 512 > /w/mbr
 read -r START COUNT < <(python3 -c "
 import struct
 d=open('/w/mbr','rb').read()
@@ -22,7 +23,8 @@ p=[struct.unpack('<II',d[446+16*i+8:446+16*i+16]) for i in range(4) if d[446+16*
 print(*max(p,key=lambda x:x[1]))")
 echo "rootfs: sector $START, $COUNT sectors"
 rm -f /w/src.img
-xz -dc /c/ubuntu-touch-pdk-img-arm64.raw.xz | dd of=/w/src.img bs=512 skip=$START count=$COUNT iflag=fullblock conv=sparse status=none
+(xz -dc /c/ubuntu-touch-pdk-img-arm64.raw.xz 2>/dev/null || true) | dd of=/w/src.img bs=512 skip=$START count=$COUNT iflag=fullblock conv=sparse status=none
+[ $(stat -c %s /w/src.img) -eq $((COUNT * 512)) ] || { echo "short rootfs: $(stat -c %s /w/src.img)"; exit 1; }
 mkdir -p /src /dst; mount -o loop,ro /w/src.img /src
 rm -f /w/ubuntu-touch.img; truncate -s 14G /w/ubuntu-touch.img
 mkfs.ext4 -q -L ubuntu-touch /w/ubuntu-touch.img

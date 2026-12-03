@@ -1,7 +1,8 @@
-From 71a5c1c2ffc24d69780c66d185c2c426a71e85ea Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: build <build@nord>
 Date: Wed, 2 Dec 2026 13:56:09 +0000
-Subject: [PATCH] net: ipa: keep IPA powered while the modem boots, every boot
+Subject: [PATCH 17/44] net: ipa: keep IPA powered while the modem boots, every
+ boot
 
 ipa_uc_power() holds a proxy power reference only on the first modem
 boot. On SM7250 a modem restarted while IPA was runtime suspended (after

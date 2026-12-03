@@ -1,4 +1,7 @@
-Subject: clk: qcom: SM7250 clock controllers
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Thu, 3 Dec 2026 18:01:44 +0000
+Subject: [PATCH 02/14] clk: qcom: SM7250 clock controllers
 
 Combined diff of the following commits (base v7.3-rc7):
 
@@ -10,22 +13,27 @@ Combined diff of the following commits (base v7.3-rc7):
   - clk: qcom: videocc-sm7250: Match lito GDSC flags and add XO clock
   - clk: qcom: Add camera clock controller driver for SM7250
 
+Rebased on v7.4-rc5 from lazybrar/avicii-mainline 02-clk.patch.
 ---
- drivers/clk/qcom/Kconfig          |   48 ++
+ drivers/clk/qcom/Kconfig          |   48 +
  drivers/clk/qcom/Makefile         |    5 +
- drivers/clk/qcom/camcc-sm7250.c   | 2200 +++++++++++++++++++++++++++++++++++++++++++++++++++++++
- drivers/clk/qcom/clk-rpmh.c       |   24 +
- drivers/clk/qcom/dispcc-sm7250.c  | 1009 +++++++++++++++++++++++++
- drivers/clk/qcom/gcc-sm7250.c     | 2275 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++
- drivers/clk/qcom/gpucc-sm7250.c   |  366 ++++++++++
- drivers/clk/qcom/videocc-sm7250.c |  424 +++++++++++
- 8 files changed, 6351 insertions(+)
+ drivers/clk/qcom/camcc-sm7250.c   | 2200 ++++++++++++++++++++++++++++
+ drivers/clk/qcom/dispcc-sm7250.c  | 1009 +++++++++++++
+ drivers/clk/qcom/gcc-sm7250.c     | 2275 +++++++++++++++++++++++++++++
+ drivers/clk/qcom/gpucc-sm7250.c   |  366 +++++
+ drivers/clk/qcom/videocc-sm7250.c |  424 ++++++
+ 7 files changed, 6327 insertions(+)
+ create mode 100644 drivers/clk/qcom/camcc-sm7250.c
+ create mode 100644 drivers/clk/qcom/dispcc-sm7250.c
+ create mode 100644 drivers/clk/qcom/gcc-sm7250.c
+ create mode 100644 drivers/clk/qcom/gpucc-sm7250.c
+ create mode 100644 drivers/clk/qcom/videocc-sm7250.c
 
 diff --git a/drivers/clk/qcom/Kconfig b/drivers/clk/qcom/Kconfig
-index d1fc9bf87..f820b9648 100644
+index 27d0ab24d..b81f2a2e9 100644
 --- a/drivers/clk/qcom/Kconfig
 +++ b/drivers/clk/qcom/Kconfig
-@@ -1421,6 +1421,15 @@ config SM_CAMCC_8150
+@@ -1518,6 +1518,15 @@ config SM_CAMCC_8150
  	  Say Y if you want to support camera devices and functionality such as
  	  capturing pictures.
  
@@ -41,7 +49,7 @@ index d1fc9bf87..f820b9648 100644
  config SM_CAMCC_8250
  	tristate "SM8250 Camera Clock Controller"
  	depends on ARM64 || COMPILE_TEST
-@@ -1512,6 +1521,16 @@ config SM_DISPCC_7150
+@@ -1609,6 +1618,16 @@ config SM_DISPCC_7150
  	  Say Y if you want to support display devices and functionality such as
  	  splash screen.
  
@@ -58,7 +66,7 @@ index d1fc9bf87..f820b9648 100644
  config SM_DISPCC_8250
  	tristate "SM8150/SM8250/SM8350 Display Clock Controller"
  	depends on ARM64 || COMPILE_TEST
-@@ -1650,6 +1669,15 @@ config SM_GCC_7150
+@@ -1747,6 +1766,15 @@ config SM_GCC_7150
  	  Say Y if you want to use peripheral devices such as UART,
  	  SPI, I2C, USB, SD/UFS, PCIe etc.
  
@@ -74,7 +82,7 @@ index d1fc9bf87..f820b9648 100644
  config SM_GCC_MILOS
  	tristate "Milos Global Clock Controller"
  	depends on ARM64 || COMPILE_TEST
-@@ -1801,6 +1829,15 @@ config SM_GPUCC_8150
+@@ -1898,6 +1926,15 @@ config SM_GPUCC_8150
  	  Say Y if you want to support graphics controller devices and
  	  functionality such as 3D graphics.
  
@@ -90,7 +98,7 @@ index d1fc9bf87..f820b9648 100644
  config SM_GPUCC_8250
  	tristate "SM8250 Graphics Clock Controller"
  	depends on ARM64 || COMPILE_TEST
-@@ -1945,6 +1982,17 @@ config SM_VIDEOCC_MILOS
+@@ -2042,6 +2079,17 @@ config SM_VIDEOCC_MILOS
  	  Say Y if you want to support video devices and functionality such as
  	  video encode/decode.
  
@@ -109,10 +117,10 @@ index d1fc9bf87..f820b9648 100644
  	tristate "SM8150 Video Clock Controller"
  	depends on ARM64 || COMPILE_TEST
 diff --git a/drivers/clk/qcom/Makefile b/drivers/clk/qcom/Makefile
-index daf25d583..e142a08b0 100644
+index 6affb5073..29adc73e2 100644
 --- a/drivers/clk/qcom/Makefile
 +++ b/drivers/clk/qcom/Makefile
-@@ -160,6 +160,7 @@ obj-$(CONFIG_SM_CAMCC_4450) += camcc-sm4450.o
+@@ -169,6 +169,7 @@ obj-$(CONFIG_SM_CAMCC_4450) += camcc-sm4450.o
  obj-$(CONFIG_SM_CAMCC_6350) += camcc-sm6350.o
  obj-$(CONFIG_SM_CAMCC_7150) += camcc-sm7150.o
  obj-$(CONFIG_SM_CAMCC_8150) += camcc-sm8150.o
@@ -120,7 +128,7 @@ index daf25d583..e142a08b0 100644
  obj-$(CONFIG_SM_CAMCC_8250) += camcc-sm8250.o
  obj-$(CONFIG_SM_CAMCC_8450) += camcc-sm8450.o
  obj-$(CONFIG_SM_CAMCC_8550) += camcc-sm8550.o
-@@ -172,6 +173,7 @@ obj-$(CONFIG_SM_DISPCC_6125) += dispcc-sm6125.o
+@@ -181,6 +182,7 @@ obj-$(CONFIG_SM_DISPCC_6125) += dispcc-sm6125.o
  obj-$(CONFIG_SM_DISPCC_6350) += dispcc-sm6350.o
  obj-$(CONFIG_SM_DISPCC_6375) += dispcc-sm6375.o
  obj-$(CONFIG_SM_DISPCC_7150) += dispcc-sm7150.o
@@ -128,7 +136,7 @@ index daf25d583..e142a08b0 100644
  obj-$(CONFIG_SM_DISPCC_8250) += dispcc-sm8250.o
  obj-$(CONFIG_SM_DISPCC_8450) += dispcc-sm8450.o
  obj-$(CONFIG_SM_DISPCC_8550) += dispcc-sm8550.o
-@@ -183,6 +185,7 @@ obj-$(CONFIG_SM_GCC_6125) += gcc-sm6125.o
+@@ -192,6 +194,7 @@ obj-$(CONFIG_SM_GCC_6125) += gcc-sm6125.o
  obj-$(CONFIG_SM_GCC_6350) += gcc-sm6350.o
  obj-$(CONFIG_SM_GCC_6375) += gcc-sm6375.o
  obj-$(CONFIG_SM_GCC_7150) += gcc-sm7150.o
@@ -136,7 +144,7 @@ index daf25d583..e142a08b0 100644
  obj-$(CONFIG_SM_GCC_8150) += gcc-sm8150.o
  obj-$(CONFIG_SM_GCC_8250) += gcc-sm8250.o
  obj-$(CONFIG_SM_GCC_8350) += gcc-sm8350.o
-@@ -197,6 +200,7 @@ obj-$(CONFIG_SM_GPUCC_6125) += gpucc-sm6125.o
+@@ -206,6 +209,7 @@ obj-$(CONFIG_SM_GPUCC_6125) += gpucc-sm6125.o
  obj-$(CONFIG_SM_GPUCC_6350) += gpucc-sm6350.o
  obj-$(CONFIG_SM_GPUCC_6375) += gpucc-sm6375.o
  obj-$(CONFIG_SM_GPUCC_8150) += gpucc-sm8150.o
@@ -144,7 +152,7 @@ index daf25d583..e142a08b0 100644
  obj-$(CONFIG_SM_GPUCC_8250) += gpucc-sm8250.o
  obj-$(CONFIG_SM_GPUCC_8350) += gpucc-sm8350.o
  obj-$(CONFIG_SM_GPUCC_8450) += gpucc-sm8450.o
-@@ -210,6 +214,7 @@ obj-$(CONFIG_SM_TCSRCC_8650) += tcsrcc-sm8650.o
+@@ -219,6 +223,7 @@ obj-$(CONFIG_SM_TCSRCC_8650) += tcsrcc-sm8650.o
  obj-$(CONFIG_SM_TCSRCC_8750) += tcsrcc-sm8750.o
  obj-$(CONFIG_SM_VIDEOCC_6350) += videocc-sm6350.o
  obj-$(CONFIG_SM_VIDEOCC_7150) += videocc-sm7150.o
@@ -2358,48 +2366,6 @@ index 000000000..db3a51f9f
 +
 +MODULE_DESCRIPTION("QTI CAMCC SM7250 Driver");
 +MODULE_LICENSE("GPL");
-diff --git a/drivers/clk/qcom/clk-rpmh.c b/drivers/clk/qcom/clk-rpmh.c
-index a224a94ae..5799fa296 100644
---- a/drivers/clk/qcom/clk-rpmh.c
-+++ b/drivers/clk/qcom/clk-rpmh.c
-@@ -1005,6 +1005,29 @@ static const struct clk_rpmh_desc clk_rpmh_hawi = {
- 	.num_clks = ARRAY_SIZE(hawi_rpmh_clocks),
- };
- 
-+static struct clk_hw *sm7250_rpmh_clocks[] = {
-+	[RPMH_CXO_CLK]		= &clk_rpmh_bi_tcxo_div2.hw,
-+	[RPMH_CXO_CLK_A]	= &clk_rpmh_bi_tcxo_div2_ao.hw,
-+	[RPMH_LN_BB_CLK2]	= &clk_rpmh_ln_bb_clk2_a2.hw,
-+	[RPMH_LN_BB_CLK2_A]	= &clk_rpmh_ln_bb_clk2_a2_ao.hw,
-+	[RPMH_LN_BB_CLK3]	= &clk_rpmh_ln_bb_clk3_a2.hw,
-+	[RPMH_LN_BB_CLK3_A]	= &clk_rpmh_ln_bb_clk3_a2_ao.hw,
-+	[RPMH_RF_CLK1]		= &clk_rpmh_rf_clk1_d.hw,
-+	[RPMH_RF_CLK1_A]	= &clk_rpmh_rf_clk1_d_ao.hw,
-+	[RPMH_RF_CLK2]		= &clk_rpmh_rf_clk2_d.hw,
-+	[RPMH_RF_CLK2_A]	= &clk_rpmh_rf_clk2_d_ao.hw,
-+	[RPMH_RF_CLK3]		= &clk_rpmh_rf_clk3_d.hw,
-+	[RPMH_RF_CLK3_A]	= &clk_rpmh_rf_clk3_d_ao.hw,
-+	[RPMH_RF_CLK4]		= &clk_rpmh_rf_clk4_d.hw,
-+	[RPMH_RF_CLK4_A]	= &clk_rpmh_rf_clk4_d_ao.hw,
-+	[RPMH_IPA_CLK]		= &clk_rpmh_ipa.hw,
-+};
-+
-+static const struct clk_rpmh_desc clk_rpmh_sm7250 = {
-+	.clks = sm7250_rpmh_clocks,
-+	.num_clks = ARRAY_SIZE(sm7250_rpmh_clocks),
-+};
-+
- static struct clk_hw *of_clk_rpmh_hw_get(struct of_phandle_args *clkspec,
- 					 void *data)
- {
-@@ -1114,6 +1137,7 @@ static const struct of_device_id clk_rpmh_match_table[] = {
- 	{ .compatible = "qcom,sdx75-rpmh-clk",  .data = &clk_rpmh_sdx75},
- 	{ .compatible = "qcom,sm4450-rpmh-clk", .data = &clk_rpmh_sm4450},
- 	{ .compatible = "qcom,sm6350-rpmh-clk", .data = &clk_rpmh_sm6350},
-+	{ .compatible = "qcom,sm7250-rpmh-clk", .data = &clk_rpmh_sm7250},
- 	{ .compatible = "qcom,sm8150-rpmh-clk", .data = &clk_rpmh_sm8150},
- 	{ .compatible = "qcom,sm8250-rpmh-clk", .data = &clk_rpmh_sm8250},
- 	{ .compatible = "qcom,sm8350-rpmh-clk", .data = &clk_rpmh_sm8350},
 diff --git a/drivers/clk/qcom/dispcc-sm7250.c b/drivers/clk/qcom/dispcc-sm7250.c
 new file mode 100644
 index 000000000..f114a9f54
@@ -6498,3 +6464,6 @@ index 000000000..b648df493
 +
 +MODULE_DESCRIPTION("Qualcomm SM7250 Video Clock Controller");
 +MODULE_LICENSE("GPL");
+-- 
+2.53.0
+

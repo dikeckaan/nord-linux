@@ -1,8 +1,8 @@
-From a2ab976d8bd2bddfc692ec27d2b5276a6899b1ec Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: build <build@nord>
 Date: Tue, 1 Dec 2026 22:56:56 +0000
-Subject: [PATCH] arm64: dts: qcom: sm7250-oneplus-avicii: add the PN553 NFC
- controller
+Subject: [PATCH 09/44] arm64: dts: qcom: sm7250-oneplus-avicii: add the PN553
+ NFC controller
 
 Downstream describes it as qcom,nq-nci at 0x28 on QUP SE0 (the bus the
 haptics are on), with the interrupt on gpio34, VEN on gpio12, firmware

@@ -1,7 +1,7 @@
-From 7c02748d0daef5378f5cc593ffbeba32fc156761 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: build <build@nord>
 Date: Wed, 2 Dec 2026 12:00:28 +0000
-Subject: [PATCH] arm64: dts: qcom: sm7250: add the RPMh sleep stats
+Subject: [PATCH 15/44] arm64: dts: qcom: sm7250: add the RPMh sleep stats
 
 Same layout as sm8250 (downstream lito reads the record offset at
 0xc3f0004): exposes the AOSS/CX/DDR sleep counters in qcom_stats.

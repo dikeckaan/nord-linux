@@ -1,20 +1,25 @@
-Subject: ASoC: codecs: NXP/Goodix TFA9874 amplifier
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Thu, 3 Dec 2026 18:01:50 +0000
+Subject: [PATCH 12/14] ASoC: codecs: NXP/Goodix TFA9874 amplifier
 
 Combined diff of the following commits (base v7.3-rc7):
 
   - ASoC: codecs: Add NXP/Goodix TFA9874 amplifier driver
 
+Rebased on v7.4-rc5 from lazybrar/avicii-mainline 12-audio.patch.
 ---
- sound/soc/codecs/Kconfig   |  11 ++
+ sound/soc/codecs/Kconfig   |  11 +
  sound/soc/codecs/Makefile  |   2 +
- sound/soc/codecs/tfa9874.c | 461 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ sound/soc/codecs/tfa9874.c | 461 +++++++++++++++++++++++++++++++++++++
  3 files changed, 474 insertions(+)
+ create mode 100644 sound/soc/codecs/tfa9874.c
 
 diff --git a/sound/soc/codecs/Kconfig b/sound/soc/codecs/Kconfig
-index 8e251e1d8..0ed08bc4a 100644
+index ba59dabee..1f34a38cb 100644
 --- a/sound/soc/codecs/Kconfig
 +++ b/sound/soc/codecs/Kconfig
-@@ -281,6 +281,7 @@ config SND_SOC_ALL_CODECS
+@@ -284,6 +284,7 @@ config SND_SOC_ALL_CODECS
  	imply SND_SOC_TAS6424
  	imply SND_SOC_TAS675X
  	imply SND_SOC_TDA7419
@@ -22,7 +27,7 @@ index 8e251e1d8..0ed08bc4a 100644
  	imply SND_SOC_TFA9879
  	imply SND_SOC_TFA989X
  	imply SND_SOC_TLV320ADC3XXX
-@@ -2297,6 +2298,16 @@ config SND_SOC_TFA9879
+@@ -2325,6 +2326,16 @@ config SND_SOC_TFA9879
  	tristate "NXP Semiconductors TFA9879 amplifier"
  	depends on I2C
  
@@ -40,10 +45,10 @@ index 8e251e1d8..0ed08bc4a 100644
  	tristate "NXP/Goodix TFA989X (TFA1) amplifiers"
  	depends on I2C
 diff --git a/sound/soc/codecs/Makefile b/sound/soc/codecs/Makefile
-index 3d122ace7..cf5d79ab2 100644
+index 3826f9e4f..36a30ecf8 100644
 --- a/sound/soc/codecs/Makefile
 +++ b/sound/soc/codecs/Makefile
-@@ -331,6 +331,7 @@ snd-soc-tas2781-comlib-i2c-y := tas2781-comlib-i2c.o
+@@ -334,6 +334,7 @@ snd-soc-tas2781-comlib-i2c-y := tas2781-comlib-i2c.o
  snd-soc-tas2781-fmwlib-y := tas2781-fmwlib.o
  snd-soc-tas2781-i2c-y := tas2781-i2c.o
  snd-soc-tas2783-sdw-y := tas2783-sdw.o
@@ -51,7 +56,7 @@ index 3d122ace7..cf5d79ab2 100644
  snd-soc-tfa9879-y := tfa9879.o
  snd-soc-tfa989x-y := tfa989x.o
  snd-soc-tlv320adc3xxx-y := tlv320adc3xxx.o
-@@ -775,6 +776,7 @@ obj-$(CONFIG_SND_SOC_TAS6424)	+= snd-soc-tas6424.o
+@@ -782,6 +783,7 @@ obj-$(CONFIG_SND_SOC_TAS6424)	+= snd-soc-tas6424.o
  obj-$(CONFIG_SND_SOC_TAS675X)	+= snd-soc-tas675x.o
  obj-$(CONFIG_SND_SOC_TDA7419)	+= snd-soc-tda7419.o
  obj-$(CONFIG_SND_SOC_TAS2770) += snd-soc-tas2770.o
@@ -526,3 +531,6 @@ index 000000000..dc957185d
 +
 +MODULE_DESCRIPTION("ASoC NXP/Goodix TFA9874 (TFA2) driver, DSP bypassed");
 +MODULE_LICENSE("GPL");
+-- 
+2.53.0
+

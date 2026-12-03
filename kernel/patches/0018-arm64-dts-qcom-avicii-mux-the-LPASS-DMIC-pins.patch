@@ -1,7 +1,7 @@
-From d5588a5107400ba8e01b7cc6a0ea4a12d909525e Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: build <build@nord>
 Date: Wed, 2 Dec 2026 16:20:10 +0000
-Subject: [PATCH] arm64: dts: qcom: avicii: mux the LPASS DMIC pins
+Subject: [PATCH 18/44] arm64: dts: qcom: avicii: mux the LPASS DMIC pins
 
 Android uses the digital mic on DMIC1 (LPI gpio6/7) as the handset mic
 (mixer_paths: handset-mic -> TX DMIC MUX2 = DMIC1) and DMIC3 for the

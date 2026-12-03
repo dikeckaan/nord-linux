@@ -1,21 +1,26 @@
-Subject: power: supply: PM7250B charger, BQ27411 gauge
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: build <build@nord>
+Date: Thu, 3 Dec 2026 18:01:48 +0000
+Subject: [PATCH 09/14] power: supply: PM7250B charger, BQ27411 gauge
 
 Combined diff of the following commits (base v7.3-rc7):
 
   - power: supply: Add Qualcomm PM7250B charger status and charge inhibit driver
   - power: supply: qcom_pm7250b_charger: add charge control start/end thresholds
 
+Rebased on v7.4-rc5 from lazybrar/avicii-mainline 09-power.patch.
 ---
- drivers/power/supply/Kconfig                |  10 ++
+ drivers/power/supply/Kconfig                |  10 +
  drivers/power/supply/Makefile               |   1 +
- drivers/power/supply/qcom_pm7250b_charger.c | 464 ++++++++++++++++++++++++++++++++++++++++++++++++
+ drivers/power/supply/qcom_pm7250b_charger.c | 464 ++++++++++++++++++++
  3 files changed, 475 insertions(+)
+ create mode 100644 drivers/power/supply/qcom_pm7250b_charger.c
 
 diff --git a/drivers/power/supply/Kconfig b/drivers/power/supply/Kconfig
-index b89ef40df..86219dbf4 100644
+index ee7dc5f26..a12ff1af4 100644
 --- a/drivers/power/supply/Kconfig
 +++ b/drivers/power/supply/Kconfig
-@@ -1181,6 +1181,16 @@ config CHARGER_QCOM_SMB2
+@@ -1182,6 +1182,16 @@ config CHARGER_QCOM_SMB2
  	  adds support for the SMB2 switch mode battery charger found
  	  in PMI8998 and related PMICs.
  
@@ -514,3 +519,6 @@ index 000000000..480aa56f9
 +
 +MODULE_DESCRIPTION("Qualcomm PM7250B charger status and charge inhibit control");
 +MODULE_LICENSE("GPL");
+-- 
+2.53.0
+

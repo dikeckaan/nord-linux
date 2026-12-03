@@ -1,7 +1,7 @@
-From 1fd7f92209b0f0edab73592602b3d23fe554f8ee Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: build <build@nord>
 Date: Wed, 2 Dec 2026 17:26:17 +0000
-Subject: [PATCH 23/24] ASoC: qcom: qdsp6: add q6voice for call audio, with
+Subject: [PATCH 23/44] ASoC: qcom: qdsp6: add q6voice for call audio, with
  codec DMA ports
 
 The QDSP6 voice drivers (MVM, CVS, CVP, q6voice, q6voice-dai) from the
@@ -56,10 +56,10 @@ index 000000000..825bf7d47
 +
 +#endif /* __DT_BINDINGS_Q6_VOICE_H__ */
 diff --git a/sound/soc/qcom/Kconfig b/sound/soc/qcom/Kconfig
-index e6e24f3b9..509f43e85 100644
+index f6d810931..c3b616185 100644
 --- a/sound/soc/qcom/Kconfig
 +++ b/sound/soc/qcom/Kconfig
-@@ -156,6 +156,17 @@ config SND_SOC_QDSP6
+@@ -167,6 +167,17 @@ config SND_SOC_QDSP6
  	 audio drivers. This includes q6asm, q6adm,
  	 q6afe interfaces to DSP using apr.
  

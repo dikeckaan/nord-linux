@@ -1,8 +1,8 @@
-From e77d0885a3b1b1bb7e8c4e42d819ff1307f10cb2 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: build <build@nord>
 Date: Tue, 1 Dec 2026 21:13:30 +0000
-Subject: [PATCH] arm64: dts: qcom: sm7250-oneplus-avicii: add the WCD9380
- codec
+Subject: [PATCH 06/44] arm64: dts: qcom: sm7250-oneplus-avicii: add the
+ WCD9380 codec
 
 The earpiece, the microphones and the headset jack sit on a WCD9380
 behind the LPASS RX/TX macros over SoundWire, as on SM8250: the

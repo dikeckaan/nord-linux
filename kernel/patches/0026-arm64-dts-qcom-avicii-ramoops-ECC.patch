@@ -1,7 +1,7 @@
-From 45feb9975f38fd9c0743f7ea2f581d4da2706a85 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: build <build@nord>
 Date: Wed, 2 Dec 2026 18:38:16 +0000
-Subject: [PATCH] arm64: dts: qcom: avicii: ramoops ECC
+Subject: [PATCH 26/44] arm64: dts: qcom: avicii: ramoops ECC
 
 The ramoops records survive a reset on the Nord but come back with many
 flipped bits; protect them with Reed-Solomon ECC so crash logs stay

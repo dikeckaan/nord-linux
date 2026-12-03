@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: build <build@nord>
 Date: Thu, 3 Dec 2026 17:38:30 +0000
-Subject: [PATCH] media: i2c: gc5035: report the pixel array through
+Subject: [PATCH 43/44] media: i2c: gc5035: report the pixel array through
  get_selection
 
 libcamera reads the crop bounds and native size to know the sensor's
@@ -10,18 +10,19 @@ the 2592x1944 array as the bounds and the native size. The crop is the
 whole array for 2592x1944 and for 1296x972 (2x2 binned); 1280x720 is
 taken as the centre of the binned array.
 ---
- drivers/media/i2c/gc5035.c | 36 ++++++++++++++++++++++++++++++++++++
- 1 file changed, 36 insertions(+)
+ drivers/media/i2c/gc5035.c | 37 +++++++++++++++++++++++++++++++++++++
+ 1 file changed, 37 insertions(+)
 
 diff --git a/drivers/media/i2c/gc5035.c b/drivers/media/i2c/gc5035.c
-index 2947455e9..0394c4437 100644
+index 68773163f..be82675bd 100644
 --- a/drivers/media/i2c/gc5035.c
 +++ b/drivers/media/i2c/gc5035.c
-@@ -1503,7 +1503,43 @@ static const struct v4l2_subdev_video_ops gc5035_video_ops = {
+@@ -1504,7 +1504,44 @@ static const struct v4l2_subdev_video_ops gc5035_video_ops = {
  	.s_stream = gc5035_s_stream,
  };
  
 +static int gc5035_get_selection(struct v4l2_subdev *sd,
++				const struct v4l2_subdev_client_info *ci,
 +				struct v4l2_subdev_state *sd_state,
 +				struct v4l2_subdev_selection *sel)
 +{

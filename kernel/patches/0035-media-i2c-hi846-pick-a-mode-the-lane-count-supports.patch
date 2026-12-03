@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: build <build@nord>
 Date: Thu, 3 Dec 2026 08:40:00 +0000
-Subject: [PATCH] media: i2c: hi846: pick a mode the lane count supports
+Subject: [PATCH 33/44] media: i2c: hi846: pick a mode the lane count supports
 
 set_fmt checked the lane count against the mode in use before the new
 one was picked, and the default mode (640x480) only has 2-lane
@@ -15,7 +15,7 @@ default mode, and enumerate only those frame sizes.
  1 file changed, 68 insertions(+), 24 deletions(-)
 
 diff --git a/drivers/media/i2c/hi846.c b/drivers/media/i2c/hi846.c
-index a3f77b843..bc0049588 100644
+index 7ca899c80..2d298c50c 100644
 --- a/drivers/media/i2c/hi846.c
 +++ b/drivers/media/i2c/hi846.c
 @@ -1197,6 +1197,39 @@ static inline u8 hi846_get_link_freq_index(struct hi846 *hi846)
@@ -58,7 +58,7 @@ index a3f77b843..bc0049588 100644
  static u64 hi846_get_link_freq(struct hi846 *hi846)
  {
  	u8 index = hi846_get_link_freq_index(hi846);
-@@ -1705,24 +1738,17 @@ static int hi846_set_format(struct v4l2_subdev *sd,
+@@ -1706,24 +1739,17 @@ static int hi846_set_format(struct v4l2_subdev *sd,
  	}
  
  	if (format->which == V4L2_SUBDEV_FORMAT_TRY) {
@@ -90,7 +90,7 @@ index a3f77b843..bc0049588 100644
  	mutex_lock(&hi846->mutex);
  
  	if (hi846->streaming) {
-@@ -1732,10 +1758,12 @@ static int hi846_set_format(struct v4l2_subdev *sd,
+@@ -1733,10 +1759,12 @@ static int hi846_set_format(struct v4l2_subdev *sd,
  
  	hi846->fmt = fmt;
  
@@ -107,7 +107,7 @@ index a3f77b843..bc0049588 100644
  	dev_dbg(&client->dev, "%s: found mode: %dx%d\n", __func__,
  		hi846->cur_mode->width, hi846->cur_mode->height);
  
-@@ -1819,8 +1847,11 @@ static int hi846_enum_frame_size(struct v4l2_subdev *sd,
+@@ -1820,8 +1848,11 @@ static int hi846_enum_frame_size(struct v4l2_subdev *sd,
  				 struct v4l2_subdev_frame_size_enum *fse)
  {
  	struct i2c_client *client = v4l2_get_subdevdata(sd);
@@ -120,7 +120,7 @@ index a3f77b843..bc0049588 100644
  		return -EINVAL;
  
  	if (fse->code != HI846_MEDIA_BUS_FORMAT) {
-@@ -1828,10 +1859,22 @@ static int hi846_enum_frame_size(struct v4l2_subdev *sd,
+@@ -1829,10 +1860,22 @@ static int hi846_enum_frame_size(struct v4l2_subdev *sd,
  		return -EINVAL;
  	}
  
@@ -147,7 +147,7 @@ index a3f77b843..bc0049588 100644
  
  	dev_dbg(&client->dev, "%s: max width: %d max height: %d\n", __func__,
  		fse->max_width, fse->max_height);
-@@ -2085,7 +2128,8 @@ static int hi846_probe(struct i2c_client *client)
+@@ -2087,7 +2130,8 @@ static int hi846_probe(struct i2c_client *client)
  	if (ret)
  		goto err_power_off;
  
