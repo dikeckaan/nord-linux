@@ -12,7 +12,7 @@ Mainline Linux (7.3) and Ubuntu 26.04 with the Phosh mobile shell on the **OnePl
 
 | Area | Status |
 |---|---|
-| Display (AMS644VK04, DSI command mode + DSC), 60 fps, brightness, power key on/off | works |
+| Display (AMS644VK04, DSI command mode + DSC), 60 fps, brightness, power key on/off | works; a 90 Hz mode is offered too (Settings → Displays → Refresh Rate; the panel gets the downstream 90 Hz transition commands), not yet tried on the phone |
 | Touch (Goodix GT9886) | works |
 | GPU (Adreno 620, Mesa freedreno), Phosh/phoc with GPU rendering | works |
 | Wi-Fi (WCN3990, ath10k_snoc) | works; after an idle second the first frame waits for the next beacon (about 103 ms, both directions) and downloads reach a third of another client on the same AP. Android (qcacld, same firmware and AP) does not show it. Ruled out on Linux: power save, the firmware's idle_ps and QPower, U-APSD, background scans, CPU load |
