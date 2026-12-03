@@ -1,9 +1,9 @@
 #!/bin/sh
-# wake.sh: turn the panel on and unlock the phosh session (no sound)
+# wake.sh: turn the panel on and unlock the phosh session (no sound). The screen still blanks
+# after the usual idle delay: this does not touch org.gnome.desktop.session idle-delay.
 U="XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus"
 S=$(loginctl list-sessions --no-legend | awk '$3=="nord" && $4=="seat0" {print $1}')
 loginctl unlock-session $S
 su - nord -c "env $U busctl --user set-property org.gnome.Mutter.DisplayConfig /org/gnome/Mutter/DisplayConfig org.gnome.Mutter.DisplayConfig PowerSaveMode i 0"
-su - nord -c "env $U gsettings set org.gnome.desktop.session idle-delay 0"
 sleep 2
 grep -A2 "crtc-0" /sys/kernel/debug/dri/0/state | grep active
