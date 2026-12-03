@@ -22,6 +22,8 @@ depends="
 	soc-qcom-modem
 	util-linux-misc
 "
+# nord-callaudio-dbus takes over the CallAudio D-Bus name (call audio through q6voice)
+replaces="callaudiod"
 makedepends="devicepkg-dev"
 subpackages="$pkgname-systemd"
 source="

@@ -2,7 +2,7 @@
 _flavor="postmarketos-qcom-sm7250"
 pkgname=linux-$_flavor
 pkgver=7.4_rc5
-pkgrel=0
+pkgrel=1
 pkgdesc="Mainline kernel with SM7250 (Snapdragon 765G) and OnePlus Nord patches"
 arch="aarch64"
 _carch="arm64"
@@ -27,6 +27,9 @@ makedepends="
 	pahole
 	perl
 	python3
+	rust
+	rust-bindgen
+	rust-src
 	zstd
 "
 

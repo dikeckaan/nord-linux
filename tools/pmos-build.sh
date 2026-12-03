@@ -45,8 +45,10 @@ P="pmbootstrap -y"
 su pmos -c "$P checksum linux-postmarketos-qcom-sm7250 && $P checksum device-oneplus-avicii"
 su pmos -c "$P kconfig check linux-postmarketos-qcom-sm7250" 2>&1 | tail -60 > /out/kconfig-check.txt || true
 su pmos -c "$P build --arch aarch64 linux-postmarketos-qcom-sm7250"
-su pmos -c "$P build --arch aarch64 device-oneplus-avicii"
-su pmos -c "$P install --password 147147 --no-fde"
+su pmos -c "$P build --force --arch aarch64 device-oneplus-avicii"
+# a failed install leaves a half-made rootfs chroot behind
+su pmos -c "$P zap"
+su pmos -c "$P install --password 147147"
 su pmos -c "$P export /tmp/exp" || true
 cp -L /tmp/exp/boot.img /tmp/exp/oneplus-avicii.img /out/ 2>/dev/null || ls -la /tmp/exp
 # keep the generated checksums

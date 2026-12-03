@@ -1,0 +1,49 @@
+From: Abdurrahman Kaan Dikeç <dikeckaan@gmail.com>
+Subject: [PATCH] software_isp: sane parameters before the IPA has sent any
+
+The IPA runs in its own process and computes the parameters of a frame
+asynchronously, so the first frames are debayered with whatever
+debayerParams_ held: uninitialised memory. A black level of 1.0 or more
+from that memory indexes the gamma table out of bounds and aborts the
+process (seen on the IMX616 of the OnePlus Nord, about one start in
+three). Start from identity parameters and keep the black index inside
+the table.
+---
+diff --git a/include/libcamera/internal/software_isp/software_isp.h b/include/libcamera/internal/software_isp/software_isp.h
+index ad89c9b..22ab086 100644
+--- a/include/libcamera/internal/software_isp/software_isp.h
++++ b/include/libcamera/internal/software_isp/software_isp.h
+@@ -97,7 +97,17 @@ private:
+ 	std::unique_ptr<Debayer> debayer_;
+ 	Thread ispWorkerThread_;
+ 	SharedMemObject<DebayerParams> sharedParams_;
+-	DebayerParams debayerParams_;
++	/*
++	 * Used for the frames processed before the IPA sends its first
++	 * parameters: identity colours, no black level, linear output.
++	 */
++	DebayerParams debayerParams_ = {
++		.combinedMatrix = Matrix<float, 3, 3>::identity(),
++		.blackLevel = RGB<float>(0.0f),
++		.gamma = 1.0f,
++		.contrastExp = 1.0f,
++		.gains = RGB<float>(1.0f),
++	};
+ 	DmaBufAllocator dmaHeap_;
+ 	bool ccmEnabled_;
+ 
+diff --git a/src/libcamera/software_isp/debayer_cpu.cpp b/src/libcamera/software_isp/debayer_cpu.cpp
+index 51c7be4..de947bd 100644
+--- a/src/libcamera/software_isp/debayer_cpu.cpp
++++ b/src/libcamera/software_isp/debayer_cpu.cpp
+@@ -754,7 +754,9 @@ void DebayerCpu::updateGammaTable(DebayerParams &params)
+ {
+ 	const RGB<float> blackLevel = params.blackLevel;
+ 	/* Take let's say the green channel black level */
+-	const unsigned int blackIndex = blackLevel[1] * gammaTable_.size();
++	/* Keep the index inside the table whatever the parameters say. */
++	const unsigned int blackIndex =
++		std::clamp(blackLevel[1], 0.0f, 0.9f) * gammaTable_.size();
+ 	const float gamma = params.gamma;
+ 	const float contrastExp = params.contrastExp;
+ 
