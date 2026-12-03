@@ -1,7 +1,10 @@
 #!/usr/bin/python3
 """sensor-fw: build a sensor register firmware file from the phone's own CamX module file.
 
-  sensor-fw.py MODULE.bin EXCK_HZ PIXEL_PIPES WxH@FPS[,...] OUT.bin
+  sensor-fw.py MODULE.bin EXCK_HZ PIXEL_PIPES WxH@FPS[:ORDER][,...] OUT.bin
+
+ORDER is the Bayer order of the mode as it reaches the receiver (RGGB, GRBG, GBRG, BGGR; it can
+differ between the modes of one sensor: the IMX586's 2x2 binned mode is BGGR, its 4x4 one GRBG).
 
 The Sony sensor drivers of nord-linux carry no register settings: they load them from this file
 (request_firmware), which every user makes from their own vendor partition (nord-camera-fw does
@@ -14,9 +17,10 @@ and link frequency come from the PLL registers:
               = EXCK / 0x030d * 0x030e/f / 0x030b       C-PHY (0x0111 = 3): the symbol rate
 
 File layout, little endian:
-  "NSRF" u32 version=1 u32 exck u32 n_init u32 n_modes
+  "NSRF" u32 version=2 u32 exck u32 n_init u32 n_modes
   n_init x (u16 addr, u8 value, u8 0)
   n_modes x (u32 width, height, line length, frame length; u64 link freq, pixel rate;
+             u32 bayer order (0 RGGB, 1 GRBG, 2 GBRG, 3 BGGR, 0xffffffff unknown);
              u32 n_regs; n_regs x (u16 addr, u8 value, u8 0))
 """
 import importlib.util, os, struct, sys
@@ -59,7 +63,10 @@ def main():
     cphy = im.get(0x0111) == 3
 
     modes = []
+    orders = {'RGGB': 0, 'GRBG': 1, 'GBRG': 2, 'BGGR': 3}
     for spec_ in want.split(','):
+        spec_, _, order = spec_.partition(':')
+        order = orders[order] if order else 0xffffffff
         size, fps = spec_.split('@')
         w, h = map(int, size.split('x'))
         fps = float(fps)
@@ -79,7 +86,7 @@ def main():
             if abs(pix / (llp * fll) - fps) > 0.5:
                 continue
             link = rate if cphy else rate // 2
-            modes.append((w, h, llp, fll, link, pix, pairs(recs, vals)))
+            modes.append((w, h, llp, fll, link, pix, order, pairs(recs, vals)))
             print(f'{w}x{h}@{pix / (llp * fll):.2f}: {len(recs)} writes, link {link} Hz, '
                   f'pixel rate {pix} Hz, {"C-PHY" if cphy else "D-PHY"}', file=sys.stderr)
             break
@@ -87,10 +94,10 @@ def main():
             raise SystemExit(f'no mode {spec_} in {path}')
 
     ip = pairs(*init)
-    blob = struct.pack('<4sIIII', b'NSRF', 1, exck, len(ip), len(modes))
+    blob = struct.pack('<4sIIII', b'NSRF', 2, exck, len(ip), len(modes))
     blob += b''.join(struct.pack('<HBB', a, v, 0) for a, v in ip)
-    for w, h, llp, fll, link, pix, regs in modes:
-        blob += struct.pack('<IIIIQQI', w, h, llp, fll, link, pix, len(regs))
+    for w, h, llp, fll, link, pix, order, regs in modes:
+        blob += struct.pack('<IIIIQQII', w, h, llp, fll, link, pix, order, len(regs))
         blob += b''.join(struct.pack('<HBB', a, v, 0) for a, v in regs)
     open(outp, 'wb').write(blob)
     print(f'{outp}: {len(ip)} init writes, {len(modes)} modes', file=sys.stderr)

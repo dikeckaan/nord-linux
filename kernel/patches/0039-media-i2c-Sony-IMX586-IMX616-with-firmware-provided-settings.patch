@@ -1,6 +1,6 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: build <build@nord>
-Date: Thu, 3 Dec 2026 12:26:47 +0000
+Date: Thu, 3 Dec 2026 12:58:07 +0000
 Subject: [PATCH] media: i2c: Sony IMX586/IMX616 with firmware-provided
  settings
 
@@ -16,8 +16,8 @@ probe is deferred until it is made.
 ---
  drivers/media/i2c/Kconfig          |  12 +
  drivers/media/i2c/Makefile         |   1 +
- drivers/media/i2c/sony-fw-sensor.c | 737 +++++++++++++++++++++++++++++
- 3 files changed, 750 insertions(+)
+ drivers/media/i2c/sony-fw-sensor.c | 784 +++++++++++++++++++++++++++++
+ 3 files changed, 797 insertions(+)
  create mode 100644 drivers/media/i2c/sony-fw-sensor.c
 
 diff --git a/drivers/media/i2c/Kconfig b/drivers/media/i2c/Kconfig
@@ -57,10 +57,10 @@ index d04bd5724..42eb49322 100644
  obj-$(CONFIG_VIDEO_SAA7127) += saa7127.o
 diff --git a/drivers/media/i2c/sony-fw-sensor.c b/drivers/media/i2c/sony-fw-sensor.c
 new file mode 100644
-index 000000000..34c71a804
+index 000000000..9136660f6
 --- /dev/null
 +++ b/drivers/media/i2c/sony-fw-sensor.c
-@@ -0,0 +1,737 @@
+@@ -0,0 +1,784 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Sony IMX586 / IMX616 image sensors (quad Bayer, SMIA-style registers), as
@@ -76,11 +76,15 @@ index 000000000..34c71a804
 + * pattern.
 + *
 + * Firmware layout, little endian:
-+ *   "NSRF", u32 version (1), u32 external clock (Hz), u32 n_init, u32 n_modes
++ *   "NSRF", u32 version (1 or 2), u32 external clock (Hz), u32 n_init, u32 n_modes
 + *   n_init x { u16 address, u8 value, u8 0 }
 + *   n_modes x { u32 width, height, line length, frame length,
-+ *               u64 link frequency, pixel rate, u32 n_regs,
++ *               u64 link frequency, pixel rate,
++ *               u32 Bayer order (version 2: 0 RGGB, 1 GRBG, 2 GBRG, 3 BGGR,
++ *                   0xffffffff for the model's default), u32 n_regs,
 + *               n_regs x { u16 address, u8 value, u8 0 } }
++ * The Bayer order can differ between modes: the IMX586's 2x2 binned readout
++ * comes out BGGR, its 4x4 one GRBG.
 + * The line length is in pixels of the pixel rate; for C-PHY the link
 + * frequency is the symbol rate.
 + */
@@ -115,7 +119,7 @@ index 000000000..34c71a804
 +#define SFS_MAX_MODES			8
 +
 +#define SFS_FW_MAGIC			"NSRF"
-+#define SFS_FW_VERSION			1
++#define SFS_FW_VERSION			2
 +
 +struct sfs_model {
 +	const char *name, *devname;
@@ -128,6 +132,7 @@ index 000000000..34c71a804
 +	u32 width, height;
 +	u32 llp, fll;		/* line length (pixels), frame length (lines) */
 +	u64 link_freq, pixel_rate;
++	u32 code;		/* media bus code (Bayer order) */
 +	struct cci_reg_sequence *regs;
 +	unsigned int num_regs;
 +};
@@ -246,9 +251,9 @@ index 000000000..34c71a804
 +	ret = sfs_fw_take(&r, magic, sizeof(magic)) ?:
 +	      sfs_fw_u32(&r, &version) ?: sfs_fw_u32(&r, &sfs->exck) ?:
 +	      sfs_fw_u32(&r, &n_init) ?: sfs_fw_u32(&r, &n_modes);
-+	if (ret || memcmp(magic, SFS_FW_MAGIC, 4) || version != SFS_FW_VERSION ||
++	if (ret || memcmp(magic, SFS_FW_MAGIC, 4) || version < 1 || version > SFS_FW_VERSION ||
 +	    n_modes == 0 || n_modes > SFS_MAX_MODES) {
-+		ret = dev_err_probe(dev, -EINVAL, "%s: not an NSRF v%d file\n", name,
++		ret = dev_err_probe(dev, -EINVAL, "%s: not an NSRF v1-%d file\n", name,
 +				    SFS_FW_VERSION);
 +		goto out;
 +	}
@@ -259,13 +264,19 @@ index 000000000..34c71a804
 +	sfs->num_init_regs = n_init;
 +
 +	for (i = 0; i < n_modes; i++) {
++		static const u32 codes[] = {
++			MEDIA_BUS_FMT_SRGGB10_1X10, MEDIA_BUS_FMT_SGRBG10_1X10,
++			MEDIA_BUS_FMT_SGBRG10_1X10, MEDIA_BUS_FMT_SBGGR10_1X10,
++		};
 +		struct sfs_mode *m = &sfs->modes[i];
-+		u32 n;
++		u32 n, order = U32_MAX;
 +
 +		ret = sfs_fw_u32(&r, &m->width) ?: sfs_fw_u32(&r, &m->height) ?:
 +		      sfs_fw_u32(&r, &m->llp) ?: sfs_fw_u32(&r, &m->fll) ?:
 +		      sfs_fw_u64(&r, &m->link_freq) ?: sfs_fw_u64(&r, &m->pixel_rate) ?:
++		      (version >= 2 ? sfs_fw_u32(&r, &order) : 0) ?:
 +		      sfs_fw_u32(&r, &n);
++		m->code = order < ARRAY_SIZE(codes) ? codes[order] : sfs->model->mbus_code;
 +		if (ret || !m->width || !m->height || m->llp <= m->width ||
 +		    m->fll <= m->height || !m->link_freq || !m->pixel_rate)
 +			goto bad;
@@ -403,10 +414,30 @@ index 000000000..34c71a804
 +
 +/* --- pad and video ops -------------------------------------------------- */
 +
-+static const struct sfs_mode *sfs_find_mode(struct sfs *sfs, u32 width, u32 height)
++/* The mode nearest in size, among those with the requested code if there are any */
++static const struct sfs_mode *sfs_find_mode(struct sfs *sfs, u32 code, u32 width, u32 height)
 +{
-+	return v4l2_find_nearest_size(sfs->modes, sfs->num_modes, width, height,
-+				      width, height);
++	const struct sfs_mode *best = NULL;
++	u32 dist, best_dist = U32_MAX;
++	bool any = true;
++	unsigned int i;
++
++	for (i = 0; i < sfs->num_modes; i++)
++		if (sfs->modes[i].code == code)
++			any = false;
++
++	for (i = 0; i < sfs->num_modes; i++) {
++		const struct sfs_mode *m = &sfs->modes[i];
++
++		if (!any && m->code != code)
++			continue;
++		dist = abs((int)m->width - (int)width) + abs((int)m->height - (int)height);
++		if (dist < best_dist) {
++			best_dist = dist;
++			best = m;
++		}
++	}
++	return best;
 +}
 +
 +static int sfs_enable_streams(struct v4l2_subdev *sd, struct v4l2_subdev_state *state,
@@ -450,10 +481,9 @@ index 000000000..34c71a804
 +	return ret;
 +}
 +
-+static void sfs_fill_format(const struct sfs *sfs, const struct sfs_mode *mode,
-+			    struct v4l2_mbus_framefmt *fmt)
++static void sfs_fill_format(const struct sfs_mode *mode, struct v4l2_mbus_framefmt *fmt)
 +{
-+	fmt->code = sfs->model->mbus_code;
++	fmt->code = mode->code;
 +	fmt->width = mode->width;
 +	fmt->height = mode->height;
 +	fmt->field = V4L2_FIELD_NONE;
@@ -467,9 +497,10 @@ index 000000000..34c71a804
 +			      struct v4l2_subdev_format *fmt)
 +{
 +	struct sfs *sfs = to_sfs(sd);
-+	const struct sfs_mode *mode = sfs_find_mode(sfs, fmt->format.width, fmt->format.height);
++	const struct sfs_mode *mode = sfs_find_mode(sfs, fmt->format.code, fmt->format.width,
++						    fmt->format.height);
 +
-+	sfs_fill_format(sfs, mode, &fmt->format);
++	sfs_fill_format(mode, &fmt->format);
 +	*v4l2_subdev_state_get_format(state, 0) = fmt->format;
 +	/* the modes read the whole array (binned) */
 +	*v4l2_subdev_state_get_crop(state, 0) = (struct v4l2_rect){
@@ -486,23 +517,38 @@ index 000000000..34c71a804
 +static int sfs_enum_mbus_code(struct v4l2_subdev *sd, struct v4l2_subdev_state *state,
 +			      struct v4l2_subdev_mbus_code_enum *code)
 +{
-+	if (code->index)
-+		return -EINVAL;
-+	code->code = to_sfs(sd)->model->mbus_code;
-+	return 0;
++	struct sfs *sfs = to_sfs(sd);
++	unsigned int i, j, n = 0;
++
++	/* each code once, in mode order */
++	for (i = 0; i < sfs->num_modes; i++) {
++		for (j = 0; j < i; j++)
++			if (sfs->modes[j].code == sfs->modes[i].code)
++				break;
++		if (j < i)
++			continue;
++		if (n++ == code->index) {
++			code->code = sfs->modes[i].code;
++			return 0;
++		}
++	}
++	return -EINVAL;
 +}
 +
 +static int sfs_enum_frame_size(struct v4l2_subdev *sd, struct v4l2_subdev_state *state,
 +			       struct v4l2_subdev_frame_size_enum *fse)
 +{
 +	struct sfs *sfs = to_sfs(sd);
++	unsigned int i, n = 0;
 +
-+	if (fse->code != sfs->model->mbus_code || fse->index >= sfs->num_modes)
-+		return -EINVAL;
-+
-+	fse->min_width = fse->max_width = sfs->modes[fse->index].width;
-+	fse->min_height = fse->max_height = sfs->modes[fse->index].height;
-+	return 0;
++	for (i = 0; i < sfs->num_modes; i++) {
++		if (sfs->modes[i].code != fse->code || n++ != fse->index)
++			continue;
++		fse->min_width = fse->max_width = sfs->modes[i].width;
++		fse->min_height = fse->max_height = sfs->modes[i].height;
++		return 0;
++	}
++	return -EINVAL;
 +}
 +
 +static int sfs_get_selection(struct v4l2_subdev *sd, struct v4l2_subdev_state *state,
@@ -529,7 +575,8 @@ index 000000000..34c71a804
 +	struct sfs *sfs = to_sfs(sd);
 +	struct v4l2_subdev_format fmt = {
 +		.which = V4L2_SUBDEV_FORMAT_TRY,
-+		.format = { .width = sfs->modes[0].width, .height = sfs->modes[0].height },
++		.format = { .code = sfs->modes[0].code, .width = sfs->modes[0].width,
++			    .height = sfs->modes[0].height },
 +	};
 +
 +	return sfs_set_pad_format(sd, state, &fmt);
@@ -768,7 +815,7 @@ index 000000000..34c71a804
 +
 +static const struct sfs_model sfs_imx586 = {
 +	.name = "IMX586", .devname = "imx586", .model_id = 0x0586,
-+	.mbus_code = MEDIA_BUS_FMT_SGRBG10_1X10,	/* measured: G R / B G */
++	.mbus_code = MEDIA_BUS_FMT_SGRBG10_1X10,	/* 4x4 binned; 2x2 binned is BGGR */
 +	.native_width = 8000, .native_height = 6000,
 +};
 +

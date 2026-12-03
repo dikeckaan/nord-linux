@@ -1,0 +1,41 @@
+--- a/src/ipa/libipa/camera_sensor_helper.cpp	2026-12-03 12:58:00.151757676 +0000
++++ b/src/ipa/libipa/camera_sensor_helper.cpp	2026-12-03 12:58:00.152292551 +0000
+@@ -642,6 +642,38 @@
+ };
+ REGISTER_CAMERA_SENSOR_HELPER("imx477", CameraSensorHelperImx477)
+ 
++/* Sony IMX586 and IMX616 (OnePlus Nord): SMIA-style gain, 1024 / (1024 - code) */
++class CameraSensorHelperImx586 : public CameraSensorHelper
++{
++public:
++	CameraSensorHelperImx586()
++	{
++		gain_ = AnalogueGainLinear{ 0, 1024, -1, 1024 };
++	}
++};
++REGISTER_CAMERA_SENSOR_HELPER("imx586", CameraSensorHelperImx586)
++
++class CameraSensorHelperImx616 : public CameraSensorHelper
++{
++public:
++	CameraSensorHelperImx616()
++	{
++		gain_ = AnalogueGainLinear{ 0, 1024, -1, 1024 };
++	}
++};
++REGISTER_CAMERA_SENSOR_HELPER("imx616", CameraSensorHelperImx616)
++
++/* Hynix HI846: gain = 1 + code / 16 (code 0-240, 1x-16x) */
++class CameraSensorHelperHi846 : public CameraSensorHelper
++{
++public:
++	CameraSensorHelperHi846()
++	{
++		gain_ = AnalogueGainLinear{ 1, 16, 0, 16 };
++	}
++};
++REGISTER_CAMERA_SENSOR_HELPER("hi846", CameraSensorHelperHi846)
++
+ class CameraSensorHelperImx708 : public CameraSensorHelper
+ {
+ public:

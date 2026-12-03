@@ -1,6 +1,6 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: build <build@nord>
-Date: Thu, 3 Dec 2026 12:26:47 +0000
+Date: Thu, 3 Dec 2026 12:58:07 +0000
 Subject: [PATCH] arm64: dts: qcom: sm7250-oneplus-avicii: main camera
  (IMX586)
 
