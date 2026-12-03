@@ -1,0 +1,11 @@
+[Unit]
+Description=System compositor D-Bus services for repowerd (Lomiri on KMS)
+Before=repowerd.service nord-lomiri-session.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/nord-lsc-shim
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

@@ -70,6 +70,11 @@ cp -r /r/ports/ubuntu-touch/overlay/. /dst/
 rm -f /dst/etc/systemd/system/display-manager.service
 mkdir -p /dst/etc/systemd/system/graphical.target.wants
 ln -sf ../nord-lomiri-session.service /dst/etc/systemd/system/graphical.target.wants/nord-lomiri-session.service
+# repowerd talks to the system compositor: the shim stands in for it
+mkdir -p /dst/etc/systemd/system/multi-user.target.wants
+ln -sf ../nord-lsc-shim.service /dst/etc/systemd/system/multi-user.target.wants/nord-lsc-shim.service
+# keyd grabs the touchscreen and turns it into a pointer
+ln -sf /dev/null /dst/etc/systemd/system/keyd.service
 # Wi-Fi from the system on nordroot, SSH for root with the developer's key
 cat > /dst/usr/local/sbin/nord-ut-setup <<'S'
 #!/bin/sh

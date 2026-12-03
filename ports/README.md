@@ -74,7 +74,12 @@ Booted on the phone from the image:
   for the Lomiri units select `mir:gbm-kms` for display and rendering (`ports/ubuntu-touch/overlay`).
   Lomiri comes up from boot on the Adreno 620 (first-start wizard, indicators). logind leaves the
   power key to repowerd (`HandlePowerKey=ignore`): a press while Lomiri was starting powered the
-  phone off. Other mainline (Mesa) devices on 26.04, the PinePhone included, need the same.
+  phone off. Further pieces the system compositor gave: `nord-lsc-shim` serves its D-Bus
+  services for repowerd (screen power through the backlight, power key, user activity); qtmir
+  needs `ports/ubuntu-touch/patches/qtmir` (touch area in native pixels with an output scale,
+  `tools/build-qtmir.sh`); keyd is masked (it grabbed the touchscreen). Open: Lomiri stops
+  updating the screen after the display was turned off and on. This path is on hold in favour of
+  a Halium port. Other mainline (Mesa) devices on 26.04, the PinePhone included, need the same.
 
 What the image needed on top of the PDK rootfs (all in `tools/ut-build.sh`): our modules, the
 Qualcomm modem daemons and ModemManager, Mir's `gbm-kms` platform, libhybris taken out of the EGL

@@ -43,14 +43,14 @@ chown -R pmos /home/pmos/.config
 [ -s /work/pmb/version ] || { echo 8 > /work/pmb/version; chown pmos /work/pmb/version; }
 P="pmbootstrap -y"
 su pmos -c "$P checksum linux-postmarketos-qcom-sm7250 && $P checksum device-oneplus-avicii"
-su pmos -c "$P kconfig check linux-postmarketos-qcom-sm7250" 2>&1 | tail -60 > /out/kconfig-check.txt || true
+su pmos -c "$P kconfig check linux-postmarketos-qcom-sm7250" > /out/kconfig-check.txt 2>&1 || true
 su pmos -c "$P build --arch aarch64 linux-postmarketos-qcom-sm7250"
 su pmos -c "$P build --force --arch aarch64 device-oneplus-avicii"
 # a failed install leaves a half-made rootfs chroot behind
 su pmos -c "$P zap"
-su pmos -c "$P install --password 147147"
+su pmos -c "$P install --split --password 147147"
 su pmos -c "$P export /tmp/exp" || true
-cp -L /tmp/exp/boot.img /tmp/exp/oneplus-avicii.img /out/ 2>/dev/null || ls -la /tmp/exp
+cp -L /tmp/exp/boot.img /tmp/exp/oneplus-avicii*.img /out/ 2>/dev/null || ls -la /tmp/exp
 # keep the generated checksums
 for p in /ports/*/; do n=$(basename "$p"); cp /work/aports/device/testing/$n/APKBUILD /out/$n.APKBUILD; done
 ls -la /out

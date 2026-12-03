@@ -1,0 +1,80 @@
+#!/usr/bin/python3
+# The D-Bus services lomiri-system-compositor gives repowerd, for Lomiri running on KMS without it:
+#  - com.lomiri.SystemCompositor.Display: TurnOn/TurnOff (the backlight power) and ActiveOutputs
+#  - com.lomiri.SystemCompositor.PowerButton: Press/Release from the power key
+#  - com.lomiri.SystemCompositor.UserActivity: Activity on touch and key input
+# Without them repowerd sees no activity, blanks the screen and cannot turn it back on.
+import glob, os, threading, time
+import evdev
+from evdev import ecodes
+from gi.repository import Gio, GLib
+
+BL = sorted(glob.glob("/sys/class/backlight/*"))
+NAME = "com.lomiri.SystemCompositor."
+PATH = "/com/lomiri/SystemCompositor/"
+XML = """<node>
+ <interface name='com.lomiri.SystemCompositor.Display'>
+  <method name='TurnOn'><arg name='filter' type='s' direction='in'/></method>
+  <method name='TurnOff'><arg name='filter' type='s' direction='in'/></method>
+  <property name='ActiveOutputs' type='(ii)' access='read'/>
+ </interface>
+</node>"""
+
+bus = Gio.bus_get_sync(Gio.BusType.SYSTEM)
+display_on = True
+
+def bl_power(on):
+    # bl_power blanks the panel; bring the brightness back too if something left it at 0
+    for b in BL:
+        try:
+            with open(b + "/bl_power", "w") as f:
+                f.write("0" if on else "4")
+            if on and int(open(b + "/brightness").read()) == 0:
+                with open(b + "/brightness", "w") as f:
+                    f.write(str(int(open(b + "/max_brightness").read()) // 3))
+        except (OSError, ValueError):
+            pass
+
+bl_power(True)
+
+def method(conn, sender, path, iface, name, params, inv):
+    global display_on
+    if name in ("TurnOn", "TurnOff"):
+        display_on = name == "TurnOn"
+        bl_power(display_on)
+        inv.return_value(None)
+
+def get_prop(conn, sender, path, iface, name):
+    return GLib.Variant("(ii)", (1 if display_on else 0, 0))
+
+node = Gio.DBusNodeInfo.new_for_xml(XML)
+bus.register_object(PATH + "Display", node.interfaces[0], method, get_prop, None)
+for n in ("Display", "PowerButton", "UserActivity"):
+    Gio.bus_own_name_on_connection(bus, NAME + n, Gio.BusNameOwnerFlags.NONE, None, None)
+
+def emit(obj, signal, params=None):
+    GLib.idle_add(lambda: bus.emit_signal(None, PATH + obj, NAME + obj, signal, params) and False)
+
+def watch(dev):
+    last = 0.0
+    for ev in dev.read_loop():
+        if ev.type == ecodes.EV_KEY and ev.code == ecodes.KEY_POWER:
+            if ev.value in (0, 1):
+                emit("PowerButton", "Press" if ev.value else "Release")
+            continue
+        if ev.type in (ecodes.EV_KEY, ecodes.EV_ABS) and display_on:
+            now = time.monotonic()
+            if now - last > 0.5:  # repowerd needs a hint, not every event
+                last = now
+                emit("UserActivity", "Activity", GLib.Variant("(i)", (1,)))
+
+def start_watchers():
+    for p in evdev.list_devices():
+        d = evdev.InputDevice(p)
+        caps = d.capabilities()
+        keys = caps.get(ecodes.EV_KEY, [])
+        if ecodes.EV_ABS in caps or ecodes.KEY_POWER in keys or ecodes.KEY_VOLUMEUP in keys:
+            threading.Thread(target=watch, args=(d,), daemon=True).start()
+
+start_watchers()
+GLib.MainLoop().run()

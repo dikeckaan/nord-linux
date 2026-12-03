@@ -1,0 +1,32 @@
+From: Abdurrahman Kaan Dikeç <dikeckaan@gmail.com>
+Subject: [PATCH] qteventfeeder: touch area in native pixels
+
+Mir delivers touch points in logical pixels. QWindowSystemInterface takes
+the touch area in native pixels and scales it down by the window's high
+DPI factor, so with an output scale other than 1 (Lomiri on KMS with Mir's
+gbm-kms platform, scale 2.625 on the OnePlus Nord) touches landed in the
+top left part of the screen. Convert the area to native pixels first.
+---
+diff --git a/src/platforms/mirserver/qteventfeeder.cpp b/src/platforms/mirserver/qteventfeeder.cpp
+index 698d2ec..1d7813a 100644
+--- a/src/platforms/mirserver/qteventfeeder.cpp
++++ b/src/platforms/mirserver/qteventfeeder.cpp
+@@ -24,6 +24,7 @@
+ #include <qpa/qplatforminputcontext.h>
+ #include <qpa/qplatformintegration.h>
+ #include <qpa/qwindowsysteminterface_p.h>
++#include <QtGui/private/qhighdpiscaling_p.h>
+ #include <QGuiApplication>
+ #include <QDebug>
+ #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+@@ -719,7 +720,9 @@ void QtEventFeeder::dispatchTouch(const MirTouchEvent *tev)
+             touchPoint.id = mir_touch_event_id(tev, i);
+ 
+             touchPoint.normalPosition = QPointF(kX / kWindowGeometry.width(), kY / kWindowGeometry.height());
+-            touchPoint.area = QRectF(kX - (kW / 2.0), kY - (kH / 2.0), kW, kH);
++            // Mir gives the points in logical pixels, QWindowSystemInterface takes the area in
++            // native pixels and scales it down by the window's high DPI factor
++            touchPoint.area = QHighDpi::toNativePixels(QRectF(kX - (kW / 2.0), kY - (kH / 2.0), kW, kH), window);
+             touchPoint.pressure = kP / kMaxPressure;
+             switch (mir_touch_event_action(tev, i))
+             {
