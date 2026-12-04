@@ -1,55 +1,54 @@
-[CENTER][SIZE=6][B]nord-linux: mainline Linux + Ubuntu (Phosh) on the OnePlus Nord (avicii)[/B][/SIZE]
-[I]Experimental · for developers · Android stays on slot B[/I][/CENTER]
+[CENTER][SIZE=6][B][ROM][UNOFFICIAL] postmarketOS (Phosh) + mainline Linux 7.4 for the OnePlus Nord (avicii)[/B][/SIZE]
+[I]Experimental · mainline kernel · no Android underneath[/I][/CENTER]
 
 [SIZE=5][B]What is this?[/B][/SIZE]
-A port of the [B]mainline Linux kernel (7.3)[/B] with [B]Ubuntu 26.04 and the Phosh mobile shell[/B] to the OnePlus Nord (SM7250, Snapdragon 765G). Linux boots from slot A, Android stays untouched on slot B, and you switch with fastboot. No downstream Android kernel, no libhybris: plain upstream drivers plus our patches.
+A port of the [B]mainline Linux kernel (7.4)[/B] to the OnePlus Nord (SM7250, Snapdragon 765G), packaged for [B]postmarketOS (Phosh)[/B] and also running Ubuntu 26.04 with Phosh. No downstream Android kernel, no libhybris: upstream drivers plus the patches in the repo.
 
-Source, patches and docs: [URL]https://github.com/dikeckaan/nord-linux[/URL]
+Source, patches, packages and docs: [URL]https://github.com/dikeckaan/nord-linux[/URL]
+Image: [URL]https://github.com/dikeckaan/nord-linux/releases[/URL]
+
+[SIZE=5][B]Why "unofficial"?[/B][/SIZE]
+This port was written together with an AI coding assistant (Claude), and the commits say so openly. postmarketOS (now Nura) forbids contributions "fully or in part created by generative AI tools" ([URL='https://docs.nura.eco/policies-and-processes/development/ai-policy.html']their AI policy[/URL]). I don't agree with that rule, so in protest I am not sending it to pmaports: it is published here instead. Who exactly is that posing for? :) Everything is open source and tested on the phone; anyone is free to review it, use it, or take it upstream on their own terms.
 
 [COLOR=red][B]Warning[/B][/COLOR]
-This is not a ready-to-flash ROM. There is no installable image yet: you build the kernel yourself and set up the Ubuntu root filesystem. Installing involves [B]shrinking Android's userdata partition[/B] and erasing [B]dtbo_a[/B]. Make a full backup and know how to use the MSM download tool. You do this at your own risk.
+Experimental, for people who know fastboot and the MSM download tool. Flashing erases Android's userdata. The image was tested on the phone with [I]fastboot boot[/I]; the full flash below is the standard postmarketOS layout but was not tried end to end yet. You do this at your own risk.
 
 [SIZE=5][B]What works[/B][/SIZE]
 [LIST]
-[*]Display (AMS644VK04 with DSC) at 60 fps, brightness, power key, touch
-[*]GPU acceleration (Adreno 620, Mesa freedreno), Phosh/phoc
-[*]Wi-Fi (WCN3990) and Bluetooth (WCN3991)
-[*]Modem: SIM, LTE / 5G NSA registration, mobile data, calls with audio on the earpiece or loudspeaker and the microphone
-[*]VoLTE (IMS registration through 81voltd)
-[*]GPS (modem GNSS)
-[*]Sensors: accelerometer, light, proximity, compass (Qualcomm Sensor Core via hexagonrpcd + libssc), auto-rotate
-[*]NFC tag detection (PN553)
-[*]Speaker, microphones, vibration, alert slider, volume keys
-[*]Rear ultrawide camera (HI846) through libcamera/PipeWire, e.g. GNOME Snapshot
+[*]Display (AMS644VK04 with DSC) at 60 and 90 Hz, brightness, touch, power key
+[*]GPU acceleration (Adreno 620, Mesa freedreno), Phosh
+[*]Wi-Fi and Bluetooth (WCN3990/WCN3991)
+[*]Modem: SIM, LTE/5G NSA, mobile data, calls with earpiece/speaker and microphone, SMS
+[*]Sensors (accelerometer, light, proximity, compass) through the Sensor Core, auto-rotate
+[*]All four cameras through libcamera's software ISP: main (IMX586), ultrawide (HI846), macro (GC5035, with colour matrices made on the phone from its own vendor partition), front (IMX616); usable from camera apps through PipeWire
+[*]Speaker, microphones, vibration, alert slider, volume keys, NFC tag detection
 [*]Battery gauge and charging
-[*]Automatic recovery from modem firmware crashes (Wi-Fi reconnects by itself)
-[*]Docker
-[*]A rescue system in recovery_a with SSH over USB
+[*]Calls, SMS, audio playback and 90 Hz were tested on the Ubuntu image with the same kernel; on the postmarketOS image: Phosh, Wi-Fi, Bluetooth, mobile data, sound card, battery, sensors and the four cameras
+[*]Firmware is read from the phone's own partitions (msm-firmware-loader): nothing from Android is redistributed
 [/LIST]
 
 [SIZE=5][B]What does not work (yet)[/B][/SIZE]
 [LIST]
-[*]Main and front cameras (no mainline drivers for IMX586/IMX616); the rear ultrawide works
-[*]Fingerprint (only reachable from a TrustZone app: not possible on mainline)
-[*]Suspend (disabled for now: GPU hang)
-[*]Hardware video decoding
-[*]KVM (Qualcomm's hypervisor keeps EL2)
+[*]Hardware video decoding (Venus probes but the core never reports idle; under investigation)
+[*]Fingerprint
+[*]Autofocus and the depth camera
+[*]Suspend
 [/LIST]
 
-[SIZE=5][B]Highlights of the bring-up[/B][/SIZE]
-[LIST]
-[*]Display: the panel needs the PPS resent as a standard packet plus a display off/on cycle after init (found by logging the downstream kernel's DSI commands).
-[*]60 fps: the DPU lost its interrupt enables across runtime power collapse; restoring them fixed vblank.
-[*]Sensors: OnePlus' Sensor Core firmware only probes the sensors the kernel lists in SMEM item 130; a port of that table-filling driver brought all of them up.
-[*]Bluetooth: the Nord's NVM leaves in-band sleep off, and the controller never wakes from it under mainline; a qcom,no-inband-sleep option fixes it.
-[*]Power: interconnect sync_state never ran (video codec and camera never probe), pinning DDR at maximum; forcing it cut idle draw from ~220 mA to ~60 mA.
-[/LIST]
+[SIZE=5][B]Install[/B][/SIZE]
+Unlocked bootloader. Back up boot and dtbo of the active slot first.
+[CODE]zstd -d oneplus-avicii-root.img.zst
+fastboot erase dtbo
+fastboot flash boot boot.img
+fastboot flash userdata oneplus-avicii-root.img
+fastboot reboot[/CODE]
+User [I]user[/I], password [I]147147[/I]: change it with passwd on first login.
 
 [SIZE=5][B]Credits[/B][/SIZE]
 [LIST]
-[*]lazybrar/avicii-mainline: the mainline device tree this builds on
-[*]Linux kernel and linux-msm developers, postmarketOS, Mobian, Phosh, ModemManager, hexagonrpcd and libssc
-[*]sreeshankark: downstream kernel source used as a hardware reference
+[*]lazybrar/avicii-mainline: the SM7250 and avicii device tree this builds on
+[*]Linux kernel and linux-msm developers, postmarketOS/Nura, Mobian, Phosh, libcamera, ModemManager, hexagonrpcd, libssc
+[*]Written with Claude (Anthropic) as a coding assistant
 [/LIST]
 
-Bug reports and patches welcome on GitHub. An Ubuntu Touch (Lomiri) variant is planned as a separate project.
+Bug reports and patches welcome on GitHub. An Ubuntu Touch (Halium) port is in the works.
