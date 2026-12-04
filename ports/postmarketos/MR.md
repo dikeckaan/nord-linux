@@ -7,7 +7,7 @@ Branch `oneplus-avicii` of `third_party/pmaports` (two commits on `main`):
 
 ## Sending it
 
-1. Fork pmaports on <https://gitlab.nura.eco/nura/pmaports (formerly gitlab.postmarketos.org)> (once).
+1. Fork pmaports on <https://gitlab.nura.eco/nura/pmaports> (formerly gitlab.postmarketos.org) (once).
 2. Push the branch to the fork:
 
        cd third_party/pmaports
@@ -48,7 +48,7 @@ If a reviewer asks for a kernel tree instead of the patch files: fork torvalds/l
     software ISP. Calls, SMS, audio playback, touch and 90 Hz were tested with the same kernel and
     device scripts on an Ubuntu image. Not working: video decoding (Venus), fingerprint.
 
-    Local checks: the pmaports pytest suite passes, apkbuild-lint passes (with the allowed
+    Local checks: the pmaports pytest suite passes (17/17), apkbuild-lint passes (with the allowed
     pmb: options), kconfig check passes.
 
     Wiki page: will be created at "OnePlus Nord (oneplus-avicii)".
