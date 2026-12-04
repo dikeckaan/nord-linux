@@ -14,6 +14,7 @@ etc/systemd/system/nord-firmware.service etc/systemd/system/nord-modem.service
 etc/systemd/system/nord-modem-guard.service etc/systemd/system/nord-bluetooth.service
 etc/systemd/system/nord-camera-fw.service etc/systemd/system/nord-callaudio.service
 etc/systemd/user/nord-alert-slider.service
+etc/systemd/system/bootmac@bluetooth.service.d/50-nord.conf
 usr/share/alsa/ucm2/Qualcomm/sm8250/OnePlus-Nord/HiFi.conf usr/share/alsa/ucm2/Qualcomm/sm8250/OnePlus-Nord/VoiceCall.conf
 usr/share/alsa/ucm2/conf.d/sm8250/OnePlus-Nord-TFA9874.conf
 usr/share/libcamera/ipa/simple/gc5035.yaml usr/share/libcamera/ipa/simple/hi846.yaml

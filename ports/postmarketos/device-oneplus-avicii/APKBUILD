@@ -52,6 +52,7 @@ source="
 	usr_lib_systemd_system_nord-camera-fw.service
 	usr_lib_systemd_system_nord-callaudio.service
 	usr_lib_systemd_user_nord-alert-slider.service
+	usr_lib_systemd_system_bootmac@bluetooth.service.d_50-nord.conf
 	usr_share_alsa_ucm2_Qualcomm_sm8250_OnePlus-Nord_HiFi.conf
 	usr_share_alsa_ucm2_Qualcomm_sm8250_OnePlus-Nord_VoiceCall.conf
 	usr_share_alsa_ucm2_conf.d_sm8250_OnePlus-Nord-TFA9874.conf

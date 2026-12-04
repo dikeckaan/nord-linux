@@ -19,6 +19,7 @@
 644 usr_lib_systemd_system_nord-camera-fw.service usr/lib/systemd/system/nord-camera-fw.service
 644 usr_lib_systemd_system_nord-callaudio.service usr/lib/systemd/system/nord-callaudio.service
 644 usr_lib_systemd_user_nord-alert-slider.service usr/lib/systemd/user/nord-alert-slider.service
+644 usr_lib_systemd_system_bootmac@bluetooth.service.d_50-nord.conf usr/lib/systemd/system/bootmac@bluetooth.service.d/50-nord.conf
 644 usr_share_alsa_ucm2_Qualcomm_sm8250_OnePlus-Nord_HiFi.conf usr/share/alsa/ucm2/Qualcomm/sm8250/OnePlus-Nord/HiFi.conf
 644 usr_share_alsa_ucm2_Qualcomm_sm8250_OnePlus-Nord_VoiceCall.conf usr/share/alsa/ucm2/Qualcomm/sm8250/OnePlus-Nord/VoiceCall.conf
 644 usr_share_alsa_ucm2_conf.d_sm8250_OnePlus-Nord-TFA9874.conf usr/share/alsa/ucm2/conf.d/sm8250/OnePlus-Nord-TFA9874.conf

@@ -28,7 +28,8 @@ sed -i 's|^\(UUID=[^ ]* /boot .*\)defaults\? *0 0|\1|; s|^\(UUID=[^ ]* /boot [^ 
 # Wi-Fi of the Ubuntu system (generated from netplan at runtime)
 mkdir -p $M/etc/NetworkManager/system-connections
 for f in /run/NetworkManager/system-connections/*.nmconnection; do
-	[ -f "$f" ] && install -m 600 "$f" $M/etc/NetworkManager/system-connections/
+	# Wi-Fi only: the profiles of lo and docker0 break the loopback and DNS there
+	grep -q "^type=wifi" "$f" && install -m 600 "$f" $M/etc/NetworkManager/system-connections/
 done
 # root SSH with our key
 mkdir -p $M/root/.ssh; echo "$PUB" > $M/root/.ssh/authorized_keys; chmod 700 $M/root/.ssh; chmod 600 $M/root/.ssh/authorized_keys

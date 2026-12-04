@@ -33,7 +33,7 @@ The categories are defined in
 
 | Category | Requirements | State |
 |---|---|---|
-| testing | mainline-close kernel, built with LLVM; packages build; the device boots | packages build (see `cache/pmos`); booting the image on the phone is the next step |
+| testing | mainline-close kernel, built with LLVM; packages build; the device boots | done (2026-12-04): the image boots with its own kernel (`fastboot boot`, root image from nordroot via `tools/pmos-try.sh`); Phosh, Wi-Fi, mobile data, Bluetooth, sound card, battery and the four cameras work |
 | community | wiki page with install instructions; `kconfig check --community` passes; kernel upgrades work (`flash_kernel_on_update`); the maintainer takes part in releases; the kernel went through 3 releases and is not older than 6 months | kconfig check passes (2026-12-04); wiki page drafted in `postmarketos/wiki.mediawiki`; the kernel needs its 3 releases |
 | main | Nura team endorsement, 5 maintainers (majority from the team), hardware CI, UEFI boot, generic kernel and device package | not reachable by one person |
 

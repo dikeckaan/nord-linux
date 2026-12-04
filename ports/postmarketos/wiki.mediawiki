@@ -1,6 +1,8 @@
 <!-- Draft of the postmarketOS wiki page "OnePlus Nord (oneplus-avicii)".
-     Statuses come from the same kernel and device scripts on the Ubuntu image of nord-linux
-     (kernel 7.4-rc5); check them on a postmarketOS install before publishing. -->
+     Checked on 2026-12-04 with the postmarketOS (Nura edge, Phosh, systemd) image and kernel package
+     of nord-linux (7.4-rc5): Phosh, Wi-Fi, mobile data (ModemManager connected), Bluetooth, the sound
+     card, the battery gauge and all four cameras (cam, libcamera software ISP). Calls, SMS and audio
+     playback were checked on the Ubuntu image with the same kernel. -->
 {{Infobox device
 | manufacturer = OnePlus
 | name = Nord
