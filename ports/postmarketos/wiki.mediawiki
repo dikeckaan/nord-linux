@@ -1,0 +1,119 @@
+<!-- Draft of the postmarketOS wiki page "OnePlus Nord (oneplus-avicii)".
+     Statuses come from the same kernel and device scripts on the Ubuntu image of nord-linux
+     (kernel 7.4-rc5); check them on a postmarketOS install before publishing. -->
+{{Infobox device
+| manufacturer = OnePlus
+| name = Nord
+| codename = oneplus-avicii
+| image = File:Oneplus-avicii.jpg
+| imagecaption = OnePlus Nord running Phosh
+| releaseyear = 2020
+| category = testing
+| original_software = Android
+| originalversion = 10
+| chipset = Qualcomm Snapdragon 765G (SM7250)
+| cpu = Octa-core (1x 2.4 GHz Kryo 475 Prime, 1x 2.2 GHz Kryo 475 Gold, 6x 1.8 GHz Kryo 475 Silver)
+| gpu = Adreno 620
+| display = 1080x2400 AMOLED, 90 Hz
+| storage = 64/128/256 GB UFS 2.1
+| memory = 6/8/12 GB
+| architecture = aarch64
+| type = handset
+<!-- the following status_* questions should be answered with Y - yes, P - partial, N - no, - - not available, ? - unknown -->
+| status_usbnet = Y
+| status_flashing = Y
+| status_touch = Y
+| status_screen = Y
+| status_wifi = Y
+| status_xwayland = Y
+| status_fde = ?
+| status_mainline = Y
+| status_battery = Y
+| status_3d = Y
+| status_accel = ?
+| status_audio = Y
+| status_bluetooth = Y
+| status_camera = P
+| status_gps = ?
+| status_mobiledata = Y
+| status_sms = Y
+| status_calls = Y
+| status_otg = ?
+| status_hdmi = -
+| status_sdcard = -
+| status_nfc = Y
+| status_ir = -
+| status_irtx = -
+| booting = yes
+}}
+
+== Contributors ==
+* [[User:dikeckaan|dikeckaan]]
+
+== Maintainer(s) ==
+* [[User:dikeckaan|dikeckaan]]
+
+== Users owning this device ==
+{{Device owners}}
+
+== What works ==
+The port runs a mainline kernel (Linux 7.4) with the SM7250 and avicii support of
+[https://github.com/lazybrar/avicii-mainline avicii-mainline] and the patches of
+[https://github.com/dikeckaan/nord-linux nord-linux].
+
+{| class="wikitable"
+! Feature !! State !! Notes
+|-
+| Display || Works || Samsung AMS644VK04 over DSI with DSC; 60 and 90 Hz
+|-
+| Touchscreen || Works || Goodix GT9886
+|-
+| GPU || Works || Adreno 620 with Mesa freedreno
+|-
+| Wi-Fi || Works || WCN3991 (ath10k)
+|-
+| Bluetooth || Works || WCN3991
+|-
+| Modem || Works || calls, SMS and mobile data through ModemManager (IPA); call audio through q6voice
+|-
+| Audio || Works || TFA9874 speaker, WCD9380 headset, digital mics
+|-
+| Battery || Works || PM7250B charger, BQ27411 fuel gauge
+|-
+| Cameras || Partial || all four through libcamera's software ISP: main (IMX586), ultrawide (HI846), macro (GC5035), front (IMX616); no autofocus, the depth camera is not supported
+|-
+| NFC || Works || PN553
+|-
+| Alert slider, vibration || Works ||
+|-
+| Video decoding (Venus) || Does not work ||
+|-
+| Fingerprint reader || Does not work || under-display (Goodix)
+|}
+
+== Firmware ==
+Nothing from Android is shipped. The device package mounts the phone's own modem, persist, dsp,
+bluetooth and vendor partitions read-only and links the firmware where the kernel looks for it;
+the camera register settings are generated on the phone from the vendor partition.
+
+== Installation ==
+{{note|The bootloader has to be unlocked. Installing postmarketOS to <code>userdata</code> erases Android's data.}}
+
+# Unlock the bootloader:
+#: <code>fastboot oem unlock</code>
+# Build and install with pmbootstrap:
+#: <code>$ pmbootstrap init</code> (vendor <code>oneplus</code>, device <code>avicii</code>)
+#: <code>$ pmbootstrap install</code>
+# Boot the phone into fastboot (hold volume up and power) and flash:
+#: <code>$ pmbootstrap flasher flash_rootfs</code>
+#: <code>$ pmbootstrap flasher flash_kernel</code>
+#: <code>$ fastboot reboot</code>
+
+Kernel upgrades flash the boot partition from the running system (<code>flash_kernel_on_update</code>).
+
+== See also ==
+* {{MR|CHANGEME|pmaports}} Initial merge request
+* [https://github.com/dikeckaan/nord-linux nord-linux]: kernel patches, device scripts and the Ubuntu image
+* [https://wiki.lineageos.org/devices/avicii/ LineageOS wiki: avicii]
+
+[[Category:Qualcomm Snapdragon 765G (SM7250)]]

@@ -3,7 +3,7 @@
 # privileged arm64 container. Work dir: the pmos-work Docker volume. Output: cache/pmos/
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd); OUT=$ROOT/cache/pmos; mkdir -p "$OUT" "$ROOT/logs"
-docker run --rm -i --privileged --platform linux/arm64 \
+docker run --rm -i --privileged --platform linux/arm64 -e CHECK_ONLY="${CHECK_ONLY:-}" \
   -v pmos-work:/work -v "$ROOT/third_party/pmaports:/pmaports-src:ro" \
   -v "$ROOT/ports/postmarketos:/ports:ro" -v "$OUT:/out" alpine:edge sh -s <<'IN' 2>&1 | tee "$ROOT/logs/pmos-build.log"
 set -eu
@@ -44,6 +44,7 @@ chown -R pmos /home/pmos/.config
 P="pmbootstrap -y"
 su pmos -c "$P checksum linux-postmarketos-qcom-sm7250 && $P checksum device-oneplus-avicii"
 su pmos -c "$P kconfig check linux-postmarketos-qcom-sm7250" > /out/kconfig-check.txt 2>&1 || true
+if [ -n "${CHECK_ONLY:-}" ]; then grep -E "ERROR|passed" /out/kconfig-check.txt | tail -5; exit 0; fi
 su pmos -c "$P build --arch aarch64 linux-postmarketos-qcom-sm7250"
 su pmos -c "$P build --force --arch aarch64 device-oneplus-avicii"
 # a failed install leaves a half-made rootfs chroot behind

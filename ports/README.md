@@ -34,7 +34,7 @@ The categories are defined in
 | Category | Requirements | State |
 |---|---|---|
 | testing | mainline-close kernel, built with LLVM; packages build; the device boots | packages build (see `cache/pmos`); booting the image on the phone is the next step |
-| community | wiki page with install instructions; `kconfig check --community` passes; kernel upgrades work (`flash_kernel_on_update`); the maintainer takes part in releases; the kernel went through 3 releases and is not older than 6 months | needs the wiki page, the kconfig fixes and time |
+| community | wiki page with install instructions; `kconfig check --community` passes; kernel upgrades work (`flash_kernel_on_update`); the maintainer takes part in releases; the kernel went through 3 releases and is not older than 6 months | kconfig check passes (2026-12-04); wiki page drafted in `postmarketos/wiki.mediawiki`; the kernel needs its 3 releases |
 | main | Nura team endorsement, 5 maintainers (majority from the team), hardware CI, UEFI boot, generic kernel and device package | not reachable by one person |
 
 Upstreaming the kernel patches shortens the patch list the kernel package carries and is what
