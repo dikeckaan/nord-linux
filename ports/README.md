@@ -94,9 +94,10 @@ OnePlus Nord, phone, grid unit 21, portrait).
 - Reviewers will likely ask for:
   - the kernel from a git tree (a tag of an `sm7250-mainline` tree) instead of 59 patch files in
     the package;
-  - `msm-firmware-loader` (pmaports `main/`) for the modem, Bluetooth and Wi-Fi firmware instead of
-    `nord-firmware`, keeping only what it does not do (the Sensor Core registry for hexagonrpcd,
-    the Wi-Fi board file from persist, the camera settings);
+  - `msm-firmware-loader` (pmaports `main/`) for mounting the firmware partitions instead of
+    `nord-firmware`. It links the blobs into one flat directory while the avicii device tree names
+    them under `qcom/sm7250/oneplus/avicii/`, so `nord-firmware` would shrink to the links into
+    that directory, the Wi-Fi board file from persist and the camera settings;
   - the libcamera sensor helpers and tuning files upstream (libcamera) rather than in the device
     package.
 - The wiki page draft is `postmarketos/wiki.mediawiki`; the merge request and the wiki page are
