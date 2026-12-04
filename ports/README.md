@@ -17,7 +17,7 @@ settings are packaged for the two mobile distributions, so that the Nord can be 
 `tools/pmos-build.sh` builds both packages and a Phosh image with pmbootstrap in a privileged arm64
 container (pmaports from `third_party/pmaports`), runs `pmbootstrap kconfig check` (the package
 sets `pmb:kconfigcheck-community`) and leaves the results in `cache/pmos/`. The package config is
-the Ubuntu kernel config plus `kernel/config/pmos-community.config` (hardening, CFI, shadow call
+the Ubuntu kernel config plus `ports/postmarketos/pmos-community.config` (hardening, CFI, shadow call
 stack, Rust, USB and HID drivers the check asks for), resolved with clang and rustc by
 `tools/gen-pmos-kernel.sh`.
 
