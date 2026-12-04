@@ -94,9 +94,10 @@ The port runs a mainline kernel (Linux 7.4) with the SM7250 and avicii support o
 |}
 
 == Firmware ==
-Nothing from Android is shipped. The device package mounts the phone's own modem, persist, dsp,
-bluetooth and vendor partitions read-only and links the firmware where the kernel looks for it;
-the camera register settings are generated on the phone from the vendor partition.
+Nothing from Android is shipped. msm-firmware-loader mounts the phone's own modem, persist, dsp
+and bluetooth partitions read-only and links the firmware where the kernel looks for it; the
+Wi-Fi board file comes from persist and the camera register settings are generated on the phone
+from the vendor partition.
 
 == Installation ==
 {{note|The bootloader has to be unlocked. Installing postmarketOS to <code>userdata</code> erases Android's data.}}
