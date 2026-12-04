@@ -12,7 +12,7 @@ id pmos >/dev/null 2>&1 || adduser -D pmos
 echo "pmos ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/pmos
 mkdir -p /work/aports /work/pmb; chown pmos /work /work/aports /work/pmb
 rsync -a --delete /pmaports-src/ /work/aports/
-for p in /ports/*/; do rsync -a --delete "$p" /work/aports/device/testing/$(basename "$p")/; done
+for p in /ports/*/; do [ -f "$p/APKBUILD" ] || continue; rsync -a --delete "$p" /work/aports/device/testing/$(basename "$p")/; done
 chown -R pmos /work/aports
 git -C /work/aports config --global --add safe.directory '*' 2>/dev/null || true
 su pmos -c 'git config --global --add safe.directory "*"'
@@ -53,6 +53,6 @@ su pmos -c "$P install --split --password 147147"
 su pmos -c "$P export /tmp/exp" || true
 cp -L /tmp/exp/boot.img /tmp/exp/oneplus-avicii*.img /out/ 2>/dev/null || ls -la /tmp/exp
 # keep the generated checksums
-for p in /ports/*/; do n=$(basename "$p"); cp /work/aports/device/testing/$n/APKBUILD /out/$n.APKBUILD; done
+for p in /ports/*/; do [ -f "$p/APKBUILD" ] || continue; n=$(basename "$p"); cp /work/aports/device/testing/$n/APKBUILD /out/$n.APKBUILD; done
 ls -la /out
 IN

@@ -7,14 +7,14 @@ Branch `oneplus-avicii` of `third_party/pmaports` (two commits on `main`):
 
 ## Sending it
 
-1. Fork pmaports on <https://gitlab.postmarketos.org/postmarketOS/pmaports> (once).
+1. Fork pmaports on <https://gitlab.nura.eco/nura/pmaports (formerly gitlab.postmarketos.org)> (once).
 2. Push the branch to the fork:
 
        cd third_party/pmaports
-       git remote add fork git@gitlab.postmarketos.org:<user>/pmaports.git
+       git remote add fork git@gitlab.nura.eco:<user>/pmaports.git
        git push fork oneplus-avicii
 
-3. Open the merge request against `postmarketOS/pmaports` `main` with the title and description
+3. Open the merge request against `nura/pmaports` `main` with the title and description
    below, and the label `device-testing`.
 4. Create the wiki page `OnePlus Nord (oneplus-avicii)` from `wiki.mediawiki` and put the merge
    request number in its "See also".
