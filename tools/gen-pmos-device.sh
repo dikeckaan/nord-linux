@@ -15,6 +15,7 @@ usr/local/sbin/nord-bluetooth usr/local/sbin/nord-camera-fw usr/local/sbin/nord-
 usr/local/sbin/nord-voicecall usr/local/sbin/nord-voicecall-hold usr/local/bin/nord-callaudio-dbus
 usr/local/bin/nord-alert-slider
 usr/local/lib/nord-camera/chromatix-regs.py usr/local/lib/nord-camera/sensor-fw.py usr/local/lib/nord-camera/lp-extents.py
+usr/local/lib/nord-camera/ccm.py
 etc/systemd/system/nord-modem.service
 etc/systemd/system/nord-modem-guard.service etc/systemd/system/nord-bluetooth.service
 etc/systemd/system/nord-camera-fw.service etc/systemd/system/nord-callaudio.service

@@ -13,6 +13,7 @@
 755 usr_lib_nord-camera_chromatix-regs.py usr/lib/nord-camera/chromatix-regs.py
 755 usr_lib_nord-camera_sensor-fw.py usr/lib/nord-camera/sensor-fw.py
 755 usr_lib_nord-camera_lp-extents.py usr/lib/nord-camera/lp-extents.py
+644 usr_lib_nord-camera_ccm.py usr/lib/nord-camera/ccm.py
 644 usr_lib_systemd_system_nord-modem.service usr/lib/systemd/system/nord-modem.service
 644 usr_lib_systemd_system_nord-modem-guard.service usr/lib/systemd/system/nord-modem-guard.service
 644 usr_lib_systemd_system_nord-bluetooth.service usr/lib/systemd/system/nord-bluetooth.service

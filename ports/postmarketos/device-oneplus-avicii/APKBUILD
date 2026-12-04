@@ -48,6 +48,7 @@ source="
 	usr_lib_nord-camera_chromatix-regs.py
 	usr_lib_nord-camera_sensor-fw.py
 	usr_lib_nord-camera_lp-extents.py
+	usr_lib_nord-camera_ccm.py
 	usr_lib_systemd_system_nord-modem.service
 	usr_lib_systemd_system_nord-modem-guard.service
 	usr_lib_systemd_system_nord-bluetooth.service

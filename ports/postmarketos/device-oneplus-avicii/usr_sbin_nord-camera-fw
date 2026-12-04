@@ -3,12 +3,16 @@
 # The Sony sensor driver (sony-fw-sensor) carries no register settings; it loads them from
 # /usr/lib/firmware/qcom/sm7250/oneplus/avicii/imx*.bin, built here from Android's CamX module
 # files (vendor partition, inside super, mounted read-only). Runs once; --force rebuilds.
+# The macro camera (GC5035) gets its colour matrices for libcamera from the same partition (CamX
+# tuning data, ccm.py), in /var/lib/nord-camera/ipa (LIBCAMERA_IPA_CONFIG_PATH).
 set -eu
 FW=/usr/lib/firmware/qcom/sm7250/oneplus/avicii
 LIB=/usr/lib/nord-camera
-want() { [ "${1:-}" = --force ] || [ ! -s $FW/imx616.bin ] || [ ! -s $FW/imx586.bin ] ||
+IPA=/var/lib/nord-camera/ipa/simple
+want_fw() { [ "${1:-}" = --force ] || [ ! -s $FW/imx616.bin ] || [ ! -s $FW/imx586.bin ] ||
 	[ "$(od -An -tu4 -j4 -N4 $FW/imx586.bin | tr -d ' ')" != 2 ]; }
-want "${1:-}" || exit 0
+want_ccm() { [ "${1:-}" = --force ] || [ ! -s $IPA/gc5035.yaml ]; }
+want_fw "${1:-}" || want_ccm "${1:-}" || exit 0
 
 SUPER=/dev/disk/by-partlabel/super
 ext=$(python3 $LIB/lp-extents.py $SUPER | awk '$1 == "vendor_a" || $1 == "vendor_b" { if (NF == 2) { print $2; exit } }')
@@ -19,6 +23,12 @@ mnt=$(mktemp -d)
 trap 'umount $mnt 2>/dev/null; losetup -d $loop; rmdir $mnt' EXIT
 mount -o ro,noload $loop $mnt
 CAM=$mnt/lib64/camera
+if want_ccm "${1:-}"; then
+	mkdir -p $IPA
+	python3 $LIB/ccm.py $CAM/com.qti.tuned.shine_gc5035.bin \
+		/usr/share/libcamera/ipa/simple/gc5035.yaml $IPA/gc5035.yaml || echo "nord-camera-fw: no colour matrices for the macro camera"
+fi
+want_fw "${1:-}" || exit 0
 mkdir -p $FW
 # EXCK 19.2 MHz (MCLK of both), pixel pipes, modes with their Bayer order (measured: colour bars,
 # display patches)
