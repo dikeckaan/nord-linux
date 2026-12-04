@@ -1,0 +1,55 @@
+From f83e0775e31c4aafdf3eacccaba3c449ebec685e Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Abdurrahman=20Kaan=20Dike=C3=A7?= <dikeckaan@gmail.com>
+Date: Fri, 4 Dec 2026 02:07:03 +0000
+Subject: [PATCH] media: venus: hfi: give the IRIS1 firmware its DSP queue
+ table
+
+The SM7250 (IRIS1) firmware boots and answers the system init, but never
+reports idle afterwards, so the power collapse after probe times out
+("wait for cpu and video core idle fail (-110)"). Downstream
+(__setup_ucregion_memory_map_iris1) also programs the DSP queue table and
+UC region with the CPU queues. Do the same for IRIS1.
+---
+ drivers/media/platform/qcom/venus/hfi_venus.c    | 11 +++++++++++
+ drivers/media/platform/qcom/venus/hfi_venus_io.h |  3 +++
+ 2 files changed, 14 insertions(+)
+
+diff --git a/drivers/media/platform/qcom/venus/hfi_venus.c b/drivers/media/platform/qcom/venus/hfi_venus.c
+index 06a0ed551..f4df5336d 100644
+--- a/drivers/media/platform/qcom/venus/hfi_venus.c
++++ b/drivers/media/platform/qcom/venus/hfi_venus.c
+@@ -554,6 +554,17 @@ static int venus_run(struct venus_hfi_device *hdev)
+ 	if (hdev->sfr.da)
+ 		writel(hdev->sfr.da, cpu_cs_base + SFR_ADDR);
+ 
++	/*
++	 * IRIS1 (SM7250) firmware also takes the queue table and UC region of
++	 * its DSP side; downstream (__setup_ucregion_memory_map_iris1) points
++	 * them at the CPU queues.
++	 */
++	if (IS_IRIS1(hdev->core)) {
++		writel(hdev->ifaceq_table.da, cpu_cs_base + CPU_CS_VMIMSG);
++		writel(hdev->ifaceq_table.da, cpu_cs_base + CPU_CS_VMIMSGAG0);
++		writel(SHARED_QSIZE, cpu_cs_base + CPU_CS_VMIMSGAG1);
++	}
++
+ 	ret = venus_boot_core(hdev);
+ 	if (ret) {
+ 		dev_err(dev, "failed to reset venus core\n");
+diff --git a/drivers/media/platform/qcom/venus/hfi_venus_io.h b/drivers/media/platform/qcom/venus/hfi_venus_io.h
+index f2c3064c4..2f3a1263a 100644
+--- a/drivers/media/platform/qcom/venus/hfi_venus_io.h
++++ b/drivers/media/platform/qcom/venus/hfi_venus_io.h
+@@ -32,6 +32,9 @@
+ #define VIDC_CTRL_INIT_CTRL_SHIFT		0
+ 
+ /* HFI control status */
++#define CPU_CS_VMIMSG				0x34
++#define CPU_CS_VMIMSGAG0			0x38
++#define CPU_CS_VMIMSGAG1			0x3c
+ #define CPU_CS_SCIACMDARG0			0x4c
+ #define CPU_CS_SCIACMDARG0_MASK			0xff
+ #define CPU_CS_SCIACMDARG0_SHIFT		0x0
+-- 
+2.54.1
+
