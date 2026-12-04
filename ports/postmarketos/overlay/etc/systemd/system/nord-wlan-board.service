@@ -1,0 +1,13 @@
+[Unit]
+Description=Nord: Wi-Fi board file from the persist partition
+After=msm-firmware-loader.service
+Before=nord-modem.service
+DefaultDependencies=no
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nord-wlan-board
+
+[Install]
+WantedBy=sysinit.target

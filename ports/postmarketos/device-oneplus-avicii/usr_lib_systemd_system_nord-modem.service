@@ -1,8 +1,8 @@
 [Unit]
 Description=Nord: start modem/ADSP and bind the SIM
-After=nord-firmware.service rmtfs.service tqftpserv.service pd-mapper.service
+After=msm-firmware-loader.service nord-wlan-board.service rmtfs.service tqftpserv.service pd-mapper.service
 Wants=rmtfs.service tqftpserv.service pd-mapper.service
-Requires=nord-firmware.service
+Requires=msm-firmware-loader.service nord-wlan-board.service
 Before=ModemManager.service
 [Service]
 Type=oneshot

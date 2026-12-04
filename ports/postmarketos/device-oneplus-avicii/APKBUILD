@@ -11,6 +11,8 @@ arch="aarch64"
 options="!check !archcheck"
 depends="
 	hexagonrpcd
+	msm-firmware-loader
+	msm-firmware-loader-hexagonrpcd
 	libcamera-ipa
 	linux-firmware-ath10k
 	linux-firmware-qcom
@@ -31,7 +33,8 @@ source="
 	deviceinfo
 	modules-initfs
 	files.list
-	usr_sbin_nord-firmware
+	usr_sbin_nord-wlan-board
+	usr_lib_systemd_system_nord-wlan-board.service
 	usr_sbin_nord-modem
 	usr_sbin_nord-modem-guard
 	usr_sbin_nord-sim
@@ -45,7 +48,6 @@ source="
 	usr_lib_nord-camera_chromatix-regs.py
 	usr_lib_nord-camera_sensor-fw.py
 	usr_lib_nord-camera_lp-extents.py
-	usr_lib_systemd_system_nord-firmware.service
 	usr_lib_systemd_system_nord-modem.service
 	usr_lib_systemd_system_nord-modem-guard.service
 	usr_lib_systemd_system_nord-bluetooth.service

@@ -1,16 +1,21 @@
 #!/bin/bash
 # Generate ports/postmarketos/device-oneplus-avicii from rootfs/overlay, so that the Ubuntu image
-# and the postmarketOS device package carry the same device scripts and configuration.
+# and the postmarketOS device package carry the same device scripts and configuration. Files only
+# postmarketOS needs come from ports/postmarketos/overlay; there msm-firmware-loader replaces
+# nord-firmware (units that need it wait for msm-firmware-loader and nord-wlan-board instead).
 # /usr/local paths become package paths (/usr/sbin, /usr/bin, /usr/lib, /usr/share).
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd); O=$ROOT/rootfs/overlay; D=$ROOT/ports/postmarketos/device-oneplus-avicii
+PO=$ROOT/ports/postmarketos/overlay
+src() { if [ -e "$PO/$1" ]; then echo "$PO/$1"; else echo "$O/$1"; fi; }
 FILES="
-usr/local/sbin/nord-firmware usr/local/sbin/nord-modem usr/local/sbin/nord-modem-guard usr/local/sbin/nord-sim
+usr/local/sbin/nord-wlan-board etc/systemd/system/nord-wlan-board.service
+usr/local/sbin/nord-modem usr/local/sbin/nord-modem-guard usr/local/sbin/nord-sim
 usr/local/sbin/nord-bluetooth usr/local/sbin/nord-camera-fw usr/local/sbin/nord-callaudio
 usr/local/sbin/nord-voicecall usr/local/sbin/nord-voicecall-hold usr/local/bin/nord-callaudio-dbus
 usr/local/bin/nord-alert-slider
 usr/local/lib/nord-camera/chromatix-regs.py usr/local/lib/nord-camera/sensor-fw.py usr/local/lib/nord-camera/lp-extents.py
-etc/systemd/system/nord-firmware.service etc/systemd/system/nord-modem.service
+etc/systemd/system/nord-modem.service
 etc/systemd/system/nord-modem-guard.service etc/systemd/system/nord-bluetooth.service
 etc/systemd/system/nord-camera-fw.service etc/systemd/system/nord-callaudio.service
 etc/systemd/user/nord-alert-slider.service
@@ -46,9 +51,9 @@ mkdir -p "$D"
 list=""
 for f in $FILES; do
 	t=$(dest "$f"); flat=$(echo "$t" | tr '/,' '_-')
-	sed -e 's|/usr/local/sbin|/usr/sbin|g; s|/usr/local/bin|/usr/bin|g; s|/usr/local/lib|/usr/lib|g; s|/usr/local/share|/usr/share|g' \
-		"$O/$f" > "$D/$flat"
-	mode=644; [ -x "$O/$f" ] && mode=755
+	sed -e 's|nord-firmware\.service|msm-firmware-loader.service nord-wlan-board.service|g; s|/usr/local/sbin|/usr/sbin|g; s|/usr/local/bin|/usr/bin|g; s|/usr/local/lib|/usr/lib|g; s|/usr/local/share|/usr/share|g' \
+		"$(src "$f")" > "$D/$flat"
+	mode=644; [ -x "$(src "$f")" ] && mode=755
 	list="$list$mode $flat $t
 "
 done
@@ -71,6 +76,8 @@ arch="aarch64"
 options="!check !archcheck"
 depends="
 	hexagonrpcd
+	msm-firmware-loader
+	msm-firmware-loader-hexagonrpcd
 	libcamera-ipa
 	linux-firmware-ath10k
 	linux-firmware-qcom

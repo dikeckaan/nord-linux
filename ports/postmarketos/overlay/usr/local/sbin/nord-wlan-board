@@ -1,0 +1,11 @@
+#!/bin/sh
+# The WCN3991 Wi-Fi of the OnePlus Nord takes its board (calibration) file from the persist
+# partition, which msm-firmware-loader mounts but does not link: put it where ath10k looks for the
+# device tree's firmware-name "avicii".
+set -e
+T=$(cat /sys/module/firmware_class/parameters/path)
+B=/run/msm-firmware-loader/mnt/persist/bdwlan.bin
+[ -n "$T" ] && [ -f "$B" ] || { echo "nord-wlan-board: no ${T:-firmware path} or $B"; exit 0; }
+mkdir -p "$T/ath10k/WCN3990/hw1.0/avicii"
+ln -sf "$B" "$T/ath10k/WCN3990/hw1.0/avicii/board.bin"
+echo "nord-wlan-board: board.bin from persist"

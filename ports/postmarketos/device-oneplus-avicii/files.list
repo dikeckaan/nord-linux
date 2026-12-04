@@ -1,4 +1,5 @@
-755 usr_sbin_nord-firmware usr/sbin/nord-firmware
+755 usr_sbin_nord-wlan-board usr/sbin/nord-wlan-board
+644 usr_lib_systemd_system_nord-wlan-board.service usr/lib/systemd/system/nord-wlan-board.service
 755 usr_sbin_nord-modem usr/sbin/nord-modem
 755 usr_sbin_nord-modem-guard usr/sbin/nord-modem-guard
 755 usr_sbin_nord-sim usr/sbin/nord-sim
@@ -12,7 +13,6 @@
 755 usr_lib_nord-camera_chromatix-regs.py usr/lib/nord-camera/chromatix-regs.py
 755 usr_lib_nord-camera_sensor-fw.py usr/lib/nord-camera/sensor-fw.py
 755 usr_lib_nord-camera_lp-extents.py usr/lib/nord-camera/lp-extents.py
-644 usr_lib_systemd_system_nord-firmware.service usr/lib/systemd/system/nord-firmware.service
 644 usr_lib_systemd_system_nord-modem.service usr/lib/systemd/system/nord-modem.service
 644 usr_lib_systemd_system_nord-modem-guard.service usr/lib/systemd/system/nord-modem-guard.service
 644 usr_lib_systemd_system_nord-bluetooth.service usr/lib/systemd/system/nord-bluetooth.service
