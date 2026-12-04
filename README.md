@@ -8,6 +8,33 @@ Mainline Linux (7.4) and Ubuntu 26.04 with the Phosh mobile shell on the **OnePl
 > Installing it involves shrinking Android's userdata partition and erasing `dtbo_a`. Take a
 > full backup first and be ready to recover with the MSM download tool.
 
+## postmarketOS: unofficial, on purpose
+
+This port was written together with an AI coding assistant (Claude); the commits say so. Nura
+(postmarketOS) forbids "contributions fully or in part created by generative AI tools"
+([AI policy](https://docs.nura.eco/policies-and-processes/development/ai-policy.html)). I do not
+agree with that rule, and in protest I am **not** sending this port to pmaports. The packages
+(`ports/postmarketos`), a ready image and the instructions are published here instead,
+unofficially. Who exactly is this posing for? :) The code is open: it was tested on the phone,
+anyone can review it, use it, or take it upstream on their own terms.
+
+## postmarketOS image (unofficial)
+
+Phosh on postmarketOS (Nura edge, systemd) with the kernel and device packages of `ports/postmarketos`,
+from the [releases](https://github.com/dikeckaan/nord-linux/releases). It was tested on the phone
+booted with `fastboot boot` and the root image loaded from a file; flashing it as below is the
+standard postmarketOS layout but was not tried end to end yet. It erases Android's userdata.
+
+    zstd -d oneplus-avicii-root.img.zst
+    fastboot erase dtbo                      # the mainline kernel brings its own device tree
+    fastboot flash boot boot.img
+    fastboot flash userdata oneplus-avicii-root.img
+    fastboot reboot
+
+`boot` and `dtbo` are those of the active slot; back up both first. If Android is installed on the
+other slot, `fastboot set_active` to it brings Android back (its boot and dtbo are untouched).
+User `user`, password `147147`: change it (`passwd`) on the first login.
+
 ## What works
 
 | Area | Status |

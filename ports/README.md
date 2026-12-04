@@ -5,6 +5,9 @@ settings are packaged for the two mobile distributions, so that the Nord can be 
 
 ## postmarketOS (Nura)
 
+Not submitted to pmaports, in protest of Nura's ban on AI-assisted contributions (see the top
+README); the packages and the image are published here unofficially.
+
 `postmarketos/` holds two pmaports packages, meant for `device/testing/` in pmaports:
 
 - `linux-postmarketos-qcom-sm7250`: Linus' tag, lazybrar's avicii-mainline series and the
