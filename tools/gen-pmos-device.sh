@@ -77,6 +77,7 @@ depends="
 	mkbootimg
 	postmarketos-base
 	python3
+	qrtr
 	soc-qcom
 	soc-qcom-modem
 	util-linux-misc
@@ -116,6 +117,19 @@ systemd() {
 		usr/lib/systemd/*) install -Dm"\$mode" "\$srcdir/\$file" "\$subpkgdir/\$target" ;;
 		esac
 	done < "\$srcdir"/files.list
+
+	# enabled through presets (pmbootstrap runs systemctl preset-all)
+	local unit
+	for unit in "\$subpkgdir"/usr/lib/systemd/system/*.service; do
+		echo "enable \${unit##*/}"
+	done > "\$srcdir"/80-oneplus-avicii.preset
+	install -Dm644 "\$srcdir"/80-oneplus-avicii.preset \\
+		"\$subpkgdir"/usr/lib/systemd/system-preset/80-oneplus-avicii.preset
+	for unit in "\$subpkgdir"/usr/lib/systemd/user/*.service; do
+		echo "enable \${unit##*/}"
+	done > "\$srcdir"/80-oneplus-avicii-user.preset
+	install -Dm644 "\$srcdir"/80-oneplus-avicii-user.preset \\
+		"\$subpkgdir"/usr/lib/systemd/user-preset/80-oneplus-avicii.preset
 }
 
 sha512sums="SKIP"
